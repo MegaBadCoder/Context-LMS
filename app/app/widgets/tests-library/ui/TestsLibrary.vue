@@ -6,6 +6,7 @@ import { CreateFolderDialog } from '~/features/test-folder-create'
 import { RenameFolderDialog } from '~/features/test-folder-rename'
 import { DeleteFolderDialog } from '~/features/test-folder-delete'
 import { DeleteTestDialog } from '~/features/test-delete'
+import { PreviewButton } from '~/features/test-preview-start'
 import { Button } from '~/components/ui/button'
 import type { FolderNode } from '~/shared/lib/folder-tree'
 
@@ -137,15 +138,24 @@ function openDeleteTestDialog(test: Test) {
       <div v-if="tests.length > 0" class="flex flex-col gap-2">
         <h3 class="text-sm font-medium text-muted-foreground uppercase tracking-wider">Тесты</h3>
         <div class="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-4">
-          <TestCard
+          <div
             v-for="test in tests"
             :key="test.id"
-            :test="test"
-            @edit="navigateTo('/studio/tests/' + test.id)"
-            @delete="openDeleteTestDialog(test)"
-            @move="() => {}"
-            @preview="() => {}"
-          />
+            class="relative"
+          >
+            <TestCard
+              :test="test"
+              @edit="navigateTo('/studio/tests/' + test.id)"
+              @delete="openDeleteTestDialog(test)"
+              @move="() => {}"
+              @preview="() => {}"
+            />
+            <PreviewButton
+              :test-id="test.id"
+              variant="ghost"
+              class="absolute top-2 right-8 size-7 p-0"
+            />
+          </div>
         </div>
       </div>
     </template>

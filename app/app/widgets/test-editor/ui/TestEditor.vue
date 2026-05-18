@@ -4,17 +4,7 @@
     <div class="flex items-center justify-between gap-4">
       <InlineTestTitle :test="test" />
       <div class="flex items-center gap-2">
-        <!-- TODO Phase 6: replace with <PreviewButton :testId="test.id" /> -->
-        <TooltipProvider>
-          <Tooltip>
-            <TooltipTrigger as-child>
-              <span>
-                <Button variant="outline" :disabled="true">Preview</Button>
-              </span>
-            </TooltipTrigger>
-            <TooltipContent>Preview доступен в следующем релизе</TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
+        <PreviewButton :test-id="test.id" />
         <Button variant="ghost" @click="navigateTo('/studio')">Назад</Button>
       </div>
     </div>
@@ -109,13 +99,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '~/components/ui/dropdown-menu'
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '~/components/ui/tooltip'
 import { InlineTestTitle } from '~/features/test-rename'
+import { PreviewButton } from '~/features/test-preview-start'
 import { useAddQuestion } from '~/features/test-question-add'
 import { DeleteQuestionDialog } from '~/features/test-question-delete'
 import { useQuestionsDnd } from '~/features/test-question-reorder'
