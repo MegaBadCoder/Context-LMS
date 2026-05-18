@@ -8,17 +8,13 @@ definePageMeta({ ssr: false })
 const route = useRoute()
 const testId = computed(() => route.params.id as string)
 const attemptId = computed(() => route.params.attemptId as string)
-const client = useSupabaseClient()
-const user = useSupabaseUser()
 
 const payload = ref<ResultsPayload | null>(null)
 const loading = ref(true)
 
 onMounted(async () => {
   try {
-    const userId = user.value?.id
-    if (!userId) throw new Error('Пользователь не авторизован')
-    const p = await fetchAttemptForResults(client as any, attemptId.value, userId)
+    const p = await fetchAttemptForResults(attemptId.value)
     if (!p.attempt.finished_at) {
       await navigateTo(
         `/studio/tests/${testId.value}/preview/${attemptId.value}`,

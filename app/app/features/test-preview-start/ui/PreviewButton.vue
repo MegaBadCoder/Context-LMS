@@ -7,15 +7,12 @@ import { toast } from 'vue-sonner'
 
 const props = defineProps<{ testId: string; variant?: 'default' | 'outline' | 'secondary' | 'ghost' }>()
 
-const user = useSupabaseUser()
-const client = useSupabaseClient()
 const loading = ref(false)
 
 async function onClick() {
-  if (!user.value?.id) return
   loading.value = true
   try {
-    const { attemptId } = await startPreview(client as any, user.value.id, props.testId)
+    const { attemptId } = await startPreview(props.testId)
     await navigateTo(`/studio/tests/${props.testId}/preview/${attemptId}`)
   } catch (e) {
     toast.error(`Не удалось запустить preview: ${(e as Error).message}`)

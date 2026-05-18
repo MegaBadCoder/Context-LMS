@@ -63,15 +63,12 @@ function maxPointsForQuestion(qId: string): number {
 }
 
 // Re-attempt
-const user = useSupabaseUser()
-const client = useSupabaseClient()
 const restarting = ref(false)
 
 async function handleRestart() {
-  if (!user.value?.id) return
   restarting.value = true
   try {
-    const { attemptId } = await startPreview(client as any, user.value.id, props.payload.test.id)
+    const { attemptId } = await startPreview(props.payload.test.id)
     await navigateTo(`/studio/tests/${props.payload.test.id}/preview/${attemptId}`)
   } catch (e) {
     toast.error(`Не удалось запустить повторный preview: ${(e as Error).message}`)

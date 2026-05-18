@@ -9,17 +9,13 @@ definePageMeta({ ssr: false })
 const route = useRoute()
 const testId = computed(() => route.params.id as string)
 const attemptId = computed(() => route.params.attemptId as string)
-const client = useSupabaseClient()
-const user = useSupabaseUser()
 
 const payload = ref<TakingPayload | null>(null)
 const loading = ref(true)
 
 onMounted(async () => {
   try {
-    const userId = user.value?.id
-    if (!userId) throw new Error('Пользователь не авторизован')
-    const p = await fetchAttemptForTaking(client as any, attemptId.value, userId)
+    const p = await fetchAttemptForTaking(attemptId.value)
     if (p.attempt.finished_at) {
       await navigateTo(
         `/studio/tests/${testId.value}/preview/${attemptId.value}/results`,
@@ -28,7 +24,6 @@ onMounted(async () => {
       return
     }
     payload.value = p
-    // Also load full questions for matching widget (Invariant 4 workaround for preview)
     await useQuestionsStore().fetchForTest(testId.value)
   } finally {
     loading.value = false

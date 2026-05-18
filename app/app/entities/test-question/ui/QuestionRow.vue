@@ -23,8 +23,8 @@
     <!-- Counter -->
     <span class="shrink-0 text-xs text-muted-foreground">{{ counterText }}</span>
 
-    <!-- Actions -->
-    <ToggleActiveButton :is-active="question.is_active" :qid="question.id" />
+    <!-- Actions slot (filled by widget — keeps entity ← feature dependency banned) -->
+    <slot name="actions" :question="question" />
 
     <DropdownMenu>
       <DropdownMenuTrigger as-child>
@@ -53,7 +53,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '~/components/ui/dropdown-menu'
-import { ToggleActiveButton } from '~/features/test-question-toggle-active'
 import type { QuestionWithChildren } from '../model/types'
 
 const props = defineProps<{
@@ -64,7 +63,6 @@ const props = defineProps<{
 const emit = defineEmits<{
   edit: []
   delete: []
-  'toggle-active': []
 }>()
 
 const typeLabel = computed(() => {

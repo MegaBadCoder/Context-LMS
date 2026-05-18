@@ -1,12 +1,12 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
+import { useSupabaseClient, useSupabaseUser } from '#imports'
 import type { Database } from '~~/types/database.types'
 
-export async function startPreview(
-  client: SupabaseClient<Database>,
-  userId: string,
-  testId: string,
-): Promise<{ attemptId: string }> {
-  // 1. Count existing preview attempts for this user+test (assignment_id IS NULL)
+export async function startPreview(testId: string): Promise<{ attemptId: string }> {
+  const client = useSupabaseClient<Database>()
+  const user = useSupabaseUser()
+  const userId = user.value?.id
+  if (!userId) throw new Error('Пользователь не аутентифицирован')
+
   const { count, error: cErr } = await client
     .from('test_attempts')
     .select('id', { count: 'exact', head: true })
@@ -17,7 +17,6 @@ export async function startPreview(
 
   const attemptNumber = (count ?? 0) + 1
 
-  // 2. Insert new attempt
   const { data, error } = await client
     .from('test_attempts')
     .insert({

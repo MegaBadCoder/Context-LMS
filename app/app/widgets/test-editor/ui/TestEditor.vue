@@ -47,7 +47,11 @@
             :index="i + 1"
             @edit="emit('update:editingQuestionId', question.id)"
             @delete="openDeleteDialog(question.id)"
-          />
+          >
+            <template #actions="{ question: q }">
+              <ToggleActiveButton :is-active="q.is_active" :qid="q.id" />
+            </template>
+          </QuestionRow>
         </div>
       </div>
 
@@ -103,6 +107,7 @@ import { InlineTestTitle } from '~/features/test-rename'
 import { PreviewButton } from '~/features/test-preview-start'
 import { useAddQuestion } from '~/features/test-question-add'
 import { DeleteQuestionDialog } from '~/features/test-question-delete'
+import { ToggleActiveButton } from '~/features/test-question-toggle-active'
 import { useQuestionsDnd } from '~/features/test-question-reorder'
 import { QuestionRow, useQuestionsStore } from '~/entities/test-question'
 import { useTestsStore } from '~/entities/test'

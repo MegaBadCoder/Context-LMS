@@ -1,4 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
+import { useSupabaseClient, useSupabaseUser } from '#imports'
 import type { Database, TestAttempt, TestAttemptAnswer } from '~~/types/database.types'
 
 export type ResultsQuestion =
@@ -24,12 +24,12 @@ export type ResultsPayload = {
   answers: TestAttemptAnswer[]
 }
 
-export async function fetchAttemptForResults(
-  client: SupabaseClient<Database>,
-  attemptId: string,
-  currentUserId: string,
-): Promise<ResultsPayload> {
-  // Fetch the attempt with test info
+export async function fetchAttemptForResults(attemptId: string): Promise<ResultsPayload> {
+  const client = useSupabaseClient<Database>()
+  const user = useSupabaseUser()
+  const currentUserId = user.value?.id
+  if (!currentUserId) throw new Error('Пользователь не аутентифицирован')
+
   const { data: attemptRow, error: aErr } = await client
     .from('test_attempts')
     .select('*, tests(id, title, shuffle_questions)')
@@ -41,14 +41,12 @@ export async function fetchAttemptForResults(
     tests: { id: string; title: string; shuffle_questions: boolean }
   }
 
-  // Defense in depth
   if (attempt.user_id !== currentUserId) {
     throw new Error('Попытка принадлежит другому пользователю')
   }
 
   const test = attempt.tests
 
-  // Fetch questions WITH is_correct and match_text
   const { data: questionsRaw, error: qErr } = await client
     .from('test_questions')
     .select(
@@ -83,14 +81,12 @@ export async function fetchAttemptForResults(
     }
   })
 
-  // Fetch all attempt answers
   const { data: answersRaw, error: ansErr } = await client
     .from('test_attempt_answers')
     .select('*')
     .eq('attempt_id', attemptId)
   if (ansErr) throw ansErr
 
-  // Extract attempt fields (remove tests join)
   const { tests: _tests, ...attemptFields } = attemptRow as any
 
   return {

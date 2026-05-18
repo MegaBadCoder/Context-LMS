@@ -1,4 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
+import { useSupabaseClient, useSupabaseUser } from '#imports'
 import type { Database, TestAttempt } from '~~/types/database.types'
 
 export type TakingPayload = {
@@ -22,12 +22,12 @@ export type TakingPayload = {
   >
 }
 
-export async function fetchAttemptForTaking(
-  client: SupabaseClient<Database>,
-  attemptId: string,
-  currentUserId: string,
-): Promise<TakingPayload> {
-  // Fetch the attempt with test info
+export async function fetchAttemptForTaking(attemptId: string): Promise<TakingPayload> {
+  const client = useSupabaseClient<Database>()
+  const user = useSupabaseUser()
+  const currentUserId = user.value?.id
+  if (!currentUserId) throw new Error('Пользователь не аутентифицирован')
+
   const { data: attemptRow, error: aErr } = await client
     .from('test_attempts')
     .select('*, tests(id, title, shuffle_questions)')
@@ -39,7 +39,6 @@ export async function fetchAttemptForTaking(
     tests: { id: string; title: string; shuffle_questions: boolean }
   }
 
-  // Defense in depth — RLS should already prevent this
   if (attempt.user_id !== currentUserId) {
     throw new Error('Попытка принадлежит другому пользователю')
   }
@@ -81,7 +80,6 @@ export async function fetchAttemptForTaking(
     }
   })
 
-  // Extract attempt fields (remove tests join)
   const { tests: _tests, ...attemptFields } = attemptRow as any
   return { attempt: attemptFields as TestAttempt, test, questions }
 }

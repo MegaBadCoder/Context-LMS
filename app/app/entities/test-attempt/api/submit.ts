@@ -1,19 +1,18 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
+import { useSupabaseClient } from '#imports'
 import type { Database } from '~~/types/database.types'
 import type { QuestionWithChildren } from '~/entities/test-question'
 import { scoreQuestion, scoreAttempt, type ScoringQuestion, type ScoringResponse } from '~/shared/lib/test-scoring'
 import type { ResponseData } from '../model/types'
 
 export async function submitAttempt(
-  client: SupabaseClient<Database>,
   attemptId: string,
   questionsSnapshot: QuestionWithChildren[],
   responses: Record<string, ResponseData>,
 ): Promise<void> {
-  // 1. Filter to active questions only
+  const client = useSupabaseClient<Database>()
+
   const activeQuestions = questionsSnapshot.filter((q) => q.is_active)
 
-  // 2. Build scoring questions and score each
   const scoredRows: {
     attempt_id: string
     question_id: string
@@ -39,7 +38,6 @@ export async function submitAttempt(
       }
     }
 
-    // 3. Get response or use "no response" default
     let response: ScoringResponse
     const stored = responses[q.id] as ScoringResponse | undefined
     if (stored) {
@@ -63,18 +61,15 @@ export async function submitAttempt(
     })
   }
 
-  // 4. Batch insert test_attempt_answers
   const insertRows = scoredRows.map(({ maxPoints: _max, ...row }) => row)
   const { error: insertErr } = await client.from('test_attempt_answers').insert(insertRows)
   if (insertErr) throw insertErr
 
-  // 5. Aggregate attempt-level scores
   const { score, maxScore, percentage } = scoreAttempt(
     scoredRows.map((r) => ({ pointsEarned: r.points_earned, maxPoints: r.maxPoints })),
     null,
   )
 
-  // 6. Update test_attempts — is_passed is always null for preview
   const { error: updateErr } = await client
     .from('test_attempts')
     .update({
