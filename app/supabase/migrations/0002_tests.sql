@@ -292,12 +292,18 @@ create policy "test_attempts insert preview"
     and test_id in (select id from public.tests where author_user_id = auth.uid())
   );
 
--- владелец попытки может обновить её (записать finished_at, score и т.п.)
+-- владелец попытки может обновить её (записать finished_at, score и т.п.).
+-- WITH CHECK дублирует preview-инвариант: нельзя через UPDATE прикрепить
+-- попытку к assignment_id/enrollment_id (инвариант 5).
 create policy "test_attempts owner update"
   on public.test_attempts for update
   to authenticated
   using (user_id = auth.uid())
-  with check (user_id = auth.uid());
+  with check (
+    user_id = auth.uid()
+    and assignment_id is null
+    and enrollment_id is null
+  );
 
 -- 4.7 test_attempt_answers: select + insert/update только пока попытка не завершена
 alter table public.test_attempt_answers enable row level security;

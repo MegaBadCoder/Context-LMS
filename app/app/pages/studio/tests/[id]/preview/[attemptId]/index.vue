@@ -23,8 +23,10 @@ onMounted(async () => {
       )
       return
     }
-    payload.value = p
+    // Full questions (with match_text) must be in the store BEFORE we mount
+    // TestTaking — QuestionMatching reads candidates synchronously in onMounted.
     await useQuestionsStore().fetchForTest(testId.value)
+    payload.value = p
   } finally {
     loading.value = false
   }
