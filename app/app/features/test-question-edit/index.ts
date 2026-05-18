@@ -1,0 +1,5 @@
+export { default as QuestionEditorSingleChoice } from './ui/QuestionEditorSingleChoice.vue'
+export { default as QuestionEditorMultipleChoice } from './ui/QuestionEditorMultipleChoice.vue'
+export { default as QuestionEditorMatching } from './ui/QuestionEditorMatching.vue'
+export { validateQuestion } from './model/validate'
+export type { ValidationResult } from './model/validate'
