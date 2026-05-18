@@ -1,6 +1,9 @@
 # macOS
 .DS_Store
 
+# Per-user Claude Code settings (project-level shared settings stay)
+.claude/settings.local.json
+
 # Diploma source materials (Russian-language coursework, not code — see CLAUDE.md)
 Методические указания по дипломной работе/
 Практики/
