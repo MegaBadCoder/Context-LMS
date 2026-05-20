@@ -175,8 +175,17 @@ function onDeleted() {
   navigateTo('/studio/courses')
 }
 
-// Reactive reference to current course (for DeleteCourseDialog)
-const course = computed<Course | undefined>(() => coursesStore.getById(courseId.value))
+// Captured copy для DeleteCourseDialog. Не делаем computed на coursesStore — после
+// remove() store очищает курс, computed становится undefined, и Vue размонтирует
+// диалог в тот же микротик с emit('deleted') → onDeleted не успевает запустить
+// navigateTo. Локальный ref остаётся валидным до закрытия диалога.
+const courseForDelete = ref<Course | null>(null)
+function openDeleteDialog() {
+  const current = coursesStore.getById(courseId.value)
+  if (!current) return
+  courseForDelete.value = current
+  deleteOpen.value = true
+}
 </script>
 
 <template>
@@ -196,7 +205,7 @@ const course = computed<Course | undefined>(() => coursesStore.getById(courseId.
       <Button
         variant="destructive"
         size="sm"
-        @click="deleteOpen = true"
+        @click="openDeleteDialog"
       >
         <Trash2 class="mr-2 size-4" />
         Удалить курс
@@ -327,9 +336,9 @@ const course = computed<Course | undefined>(() => coursesStore.getById(courseId.
 
     <!-- Delete dialog -->
     <DeleteCourseDialog
-      v-if="course"
+      v-if="courseForDelete"
       v-model:open="deleteOpen"
-      :course="course"
+      :course="courseForDelete"
       @deleted="onDeleted"
     />
   </div>
