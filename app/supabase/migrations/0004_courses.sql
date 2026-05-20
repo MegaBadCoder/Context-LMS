@@ -13,9 +13,11 @@
 -- test_attempts (которая в эту миграцию не дропается).
 drop trigger if exists test_attempts_link_immutable on public.test_attempts;
 
--- функции
-drop function if exists public.test_assignments_owner_check();
-drop function if exists public.test_attempts_link_immutable();
+-- функции (CASCADE — каскадно дропает зависимые триггеры на повторных запусках,
+-- когда таблицы test_assignments / course_enrollments уже существуют)
+drop function if exists public.test_assignments_owner_check() cascade;
+drop function if exists public.test_attempts_link_immutable() cascade;
+drop function if exists public.course_enrollments_link_immutable() cascade;
 
 -- RLS-политики на test_attempts (будут воссозданы в §6)
 drop policy if exists "test_attempts insert preview" on public.test_attempts;
@@ -259,6 +261,29 @@ create trigger test_attempts_link_immutable
   before update on public.test_attempts
   for each row execute function public.test_attempts_link_immutable();
 
+-- 3.4 Запрет изменения user_id / course_id у course_enrollments после INSERT.
+--     RLS WITH CHECK не видит OLD — иммутабельность FK закрывается триггером
+--     (по образцу test_attempts_link_immutable из §3.3).
+create or replace function public.course_enrollments_link_immutable()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if old.user_id is distinct from new.user_id
+     or old.course_id is distinct from new.course_id
+  then
+    raise exception
+      'course_enrollments: user_id and course_id are immutable after insert';
+  end if;
+  return new;
+end;
+$$;
+
+create trigger course_enrollments_link_immutable
+  before update on public.course_enrollments
+  for each row execute function public.course_enrollments_link_immutable();
+
 -- ============================================================
 -- 4. RLS — courses, course_sections, lessons
 -- ============================================================
@@ -450,6 +475,7 @@ create policy "test_attempts owner update real"
   using (
     user_id = auth.uid()
     and assignment_id is not null
+    and enrollment_id is not null
   )
   with check (
     user_id = auth.uid()
