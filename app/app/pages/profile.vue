@@ -91,7 +91,7 @@ type ImageKind = 'avatar' | 'cover'
 async function uploadImage(kind: ImageKind, file: File) {
   if (!user.value?.id) return
   const bucket = kind === 'avatar' ? 'avatars' : 'covers'
-  const column = kind === 'avatar' ? 'avatar_url' : 'cover_image'
+  const column: 'avatar_url' | 'cover_image' = kind === 'avatar' ? 'avatar_url' : 'cover_image'
   const path = `${user.value.id}/${kind}`
 
   const { error: uploadError } = await supabase.storage
@@ -105,9 +105,10 @@ async function uploadImage(kind: ImageKind, file: File) {
   const { data: publicData } = supabase.storage.from(bucket).getPublicUrl(path)
   const publicUrl = `${publicData.publicUrl}?v=${Date.now()}`
 
+  const update: Partial<Omit<UserProfile, 'user_id'>> = { [column]: publicUrl }
   const { data: updated, error: updateError } = await supabase
     .from('user_profiles')
-    .update({ [column]: publicUrl })
+    .update(update)
     .eq('user_id', user.value.id)
     .select()
     .single()
