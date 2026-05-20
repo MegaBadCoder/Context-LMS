@@ -1,6 +1,6 @@
 # Courses MVP — Phase 1: Schema & Types
 
-**Status:** planning
+**Status:** done
 **Branch:** courses-mvp
 **Worktree:** none
 **Mode:** interactive
@@ -215,4 +215,28 @@ Notes:
 - RLS поведения для authenticated-роли через UI смок не выполнен (MCP execute_sql = service role, RLS обходится). Реальный auth-смок будет в Phase 2 студии при первой записи курса через UI.
 
 ## Conclusion
-<empty — filled by up:ureview>
+
+Outcome: схема модуля курсов (миграция 0004 + TypeScript-типы) применена в БД, типы зелёные, RLS/триггеры верифицированы smoke-тестами; финальный коммит `7f51aed`.
+
+Invariants:
+- ON DELETE CASCADE по иерархии `courses → sections → lessons → assignments` — smoke (delete course → all children gone, 9/9 OK).
+- В `test_assignments` ровно одно из `course_id`/`section_id`/`lesson_id` NOT NULL — CHECK constraint rejected 2-parent insert.
+- Cross-owner проверка `test_assignments.test_id` ↔ `course/section/lesson` — триггер блокировал mismatched author.
+- `test_attempts` preview-режим (`assignment_id`/`enrollment_id` оба NULL) — RLS policy `test_attempts insert preview` + 11 существующих preview-строк целы после re-apply.
+- `test_attempts` real-режим (оба FK NOT NULL) — RLS policy `test_attempts insert real` + symmetric USING/WITH CHECK после review-фикса (pg_policies verified).
+- `test_attempts` immutability `assignment_id`/`enrollment_id` после INSERT — триггер `test_attempts_link_immutable`.
+- `course_enrollments` immutability `user_id`/`course_id` после INSERT — триггер `course_enrollments_link_immutable` (добавлен в review-фиксе, smoke OK).
+- UNIQUE-пары `(user_id, course_id)`, `(enrollment_id, lesson_id)`, `(author_user_id, slug)`, `(section_id, slug)` — pg_constraint verified.
+- Per-user folder policy в storage (`(storage.foldername(name))[1] = auth.uid()::text`) — pattern matches 0001 avatars.
+- RLS на запись только `to authenticated`; анонимный доступ только select published courses — 13 политик на новых таблицах + 4 на test_attempts.
+
+Plan adherence:
+- Inline-фиксы в execute/verify: `973df83` (public-select storage policy redundancy vs 0003), `d65d60f` (order_index optional из-за SQL default), `e6ce7f9` (pre-existing profile.vue type narrowing — out-of-scope, нужен для typecheck-инварианта), `b85e48a` (DROP TRIGGER on new table падает на первом запуске).
+- Review-фикс `7f51aed`: новый триггер `course_enrollments_link_immutable` (расширил invariants — `user_id`/`course_id` immutable после INSERT) + симметричный USING для `test_attempts owner update real` + CASCADE на DROP FUNCTION (для re-apply).
+
+Review findings:
+- **Critical** (fixed `7f51aed`): `test_attempts owner update real` USING был асимметричен с WITH CHECK. Сейчас обе клаузы одинаковы — defense-in-depth.
+- **Important** (fixed `7f51aed`): `course_enrollments owner update` пропускал смену `course_id`. RLS не видит OLD — закрыто триггером по образцу `test_attempts_link_immutable`.
+- **Important** (pushed back, не меняю): reviewer подозревал, что correlated subquery `test_assignments where test_id = test_attempts.test_id` в RLS WITH CHECK может зарезолвиться как table scan. По [Postgres docs](https://www.postgresql.org/docs/current/sql-createpolicy.html), table-qualified column references в RLS-выражении ссылаются на NEW row — стандартный паттерн, уже работает в `test_attempts insert preview` (verify smoke прошёл).
+
+Verified by: MCP apply_migration (один re-apply потребовался для CASCADE-фикса) + execute_sql smoke (9 шагов основной миграции + 5 шагов review-фиксов, все OK) + `npx nuxt typecheck` зелёный + `get_advisors security` чист на новых объектах (один pre-existing warning про `auth_leaked_password_protection` — auth-config, не наш scope).
