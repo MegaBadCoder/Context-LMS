@@ -102,6 +102,42 @@ export type Database = {
         Update: Partial<Omit<TestAttemptAnswer, 'id'>>
         Relationships: []
       }
+      courses: {
+        Row: Course
+        Insert: Partial<Course> & { author_user_id: string; title: string; slug: string }
+        Update: Partial<Omit<Course, 'id'>>
+        Relationships: []
+      }
+      course_sections: {
+        Row: CourseSection
+        Insert: Partial<CourseSection> & { course_id: string; title: string; order_index: number }
+        Update: Partial<Omit<CourseSection, 'id'>>
+        Relationships: []
+      }
+      lessons: {
+        Row: Lesson
+        Insert: Partial<Lesson> & { section_id: string; title: string; slug: string; order_index: number }
+        Update: Partial<Omit<Lesson, 'id'>>
+        Relationships: []
+      }
+      test_assignments: {
+        Row: TestAssignment
+        Insert: Partial<TestAssignment> & { test_id: string }
+        Update: Partial<Omit<TestAssignment, 'id'>>
+        Relationships: []
+      }
+      course_enrollments: {
+        Row: CourseEnrollment
+        Insert: Partial<CourseEnrollment> & { user_id: string; course_id: string }
+        Update: Partial<Omit<CourseEnrollment, 'id'>>
+        Relationships: []
+      }
+      lesson_progress: {
+        Row: LessonProgress
+        Insert: Partial<LessonProgress> & { enrollment_id: string; lesson_id: string }
+        Update: Partial<Omit<LessonProgress, 'id'>>
+        Relationships: []
+      }
     }
     Views: Record<string, never>
     Functions: Record<string, never>
@@ -110,6 +146,9 @@ export type Database = {
       post_access_level: PostAccessLevel
       question_type: QuestionType
       test_show_answers_mode: TestShowAnswersMode
+      course_status: CourseStatus
+      enrollment_status: EnrollmentStatus
+      lesson_progress_status: LessonProgressStatus
     }
     CompositeTypes: Record<string, never>
   }
@@ -198,3 +237,81 @@ export type ResponseData =
   | { kind: 'single_choice'; selectedOptionId: string | null }
   | { kind: 'multiple_choice'; selectedOptionIds: string[] }
   | { kind: 'matching'; selections: Record<string, string> }
+
+// ============================================================
+// Курсы
+// ============================================================
+
+export type CourseStatus = 'draft' | 'published' | 'archived'
+export type EnrollmentStatus = 'active' | 'completed' | 'abandoned'
+export type LessonProgressStatus = 'not_started' | 'in_progress' | 'completed'
+
+export type Course = {
+  id: string
+  author_user_id: string
+  title: string
+  slug: string
+  description: string | null
+  cover_image: string | null
+  status: CourseStatus
+  category: string | null
+  created_at: string
+  updated_at: string
+}
+
+export type CourseSection = {
+  id: string
+  course_id: string
+  title: string
+  description: string | null
+  order_index: number
+}
+
+export type Lesson = {
+  id: string
+  section_id: string
+  title: string
+  slug: string
+  content_json: unknown | null
+  order_index: number
+  is_published: boolean
+}
+
+export type TestAssignment = {
+  id: string
+  test_id: string
+  course_id: string | null
+  section_id: string | null
+  lesson_id: string | null
+  order_index: number
+  title_override: string | null
+  passing_score: number
+  is_required: boolean
+  blocks_progress: boolean
+  max_attempts: number | null
+  time_limit_min: number | null
+  show_correct_answers: TestShowAnswersMode
+  created_at: string
+}
+
+export type CourseEnrollment = {
+  id: string
+  user_id: string
+  course_id: string
+  status: EnrollmentStatus
+  enrolled_at: string
+  started_at: string | null
+  last_activity_at: string | null
+  completed_at: string | null
+  last_lesson_id: string | null
+  completion_percent: number
+}
+
+export type LessonProgress = {
+  id: string
+  enrollment_id: string
+  lesson_id: string
+  status: LessonProgressStatus
+  completed_at: string | null
+  last_activity_at: string | null
+}
