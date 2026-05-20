@@ -39,9 +39,10 @@ function onDelete(course: Course) {
       </Button>
     </div>
 
-    <!-- Empty state -->
+    <!-- Empty state — показываем только после завершения fetchAll, иначе
+         у пользователя с курсами мелькает «нет курсов» до загрузки. -->
     <div
-      v-if="coursesStore.courses.length === 0"
+      v-if="coursesStore.loaded && coursesStore.courses.length === 0"
       class="flex flex-col items-center justify-center py-16 text-muted-foreground"
     >
       <p class="text-sm">У вас пока нет курсов. Создайте первый.</p>
@@ -49,7 +50,7 @@ function onDelete(course: Course) {
 
     <!-- Course grid -->
     <div
-      v-else
+      v-else-if="coursesStore.courses.length > 0"
       class="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-4"
     >
       <CourseCard
