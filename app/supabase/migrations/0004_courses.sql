@@ -8,15 +8,10 @@
 -- 0. Дроп объектов этой миграции (идемпотентный повторный запуск)
 -- ============================================================
 
--- триггеры на lesson_progress и course_enrollments (нет)
--- триггер test_attempts_link_immutable на test_attempts
+-- Триггеры на новых таблицах (courses, test_assignments) удаляются автоматически
+-- при drop table ... cascade ниже. Здесь дропаем только триггер на существующей
+-- test_attempts (которая в эту миграцию не дропается).
 drop trigger if exists test_attempts_link_immutable on public.test_attempts;
-
--- триггер owner-check на test_assignments
-drop trigger if exists test_assignments_owner_check on public.test_assignments;
-
--- триггер updated_at на courses
-drop trigger if exists courses_set_updated_at on public.courses;
 
 -- функции
 drop function if exists public.test_assignments_owner_check();
