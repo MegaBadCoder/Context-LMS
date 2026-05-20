@@ -30,11 +30,12 @@ drop policy if exists "test_attempts owner update preview" on public.test_attemp
 drop policy if exists "test_attempts owner update real" on public.test_attempts;
 
 -- storage-политики для наших новых бакетов
-drop policy if exists "course-covers are publicly readable" on storage.objects;
+-- (public-select политики не создаём — публичные бакеты раздают по URL
+--  /storage/v1/object/public/... без обращения к storage.objects;
+--  паттерн закреплён в 0003_security_hardening для avatars/covers)
 drop policy if exists "authors upload own course-cover" on storage.objects;
 drop policy if exists "authors update own course-cover" on storage.objects;
 drop policy if exists "authors delete own course-cover" on storage.objects;
-drop policy if exists "lesson-images are publicly readable" on storage.objects;
 drop policy if exists "authors upload own lesson-image" on storage.objects;
 drop policy if exists "authors update own lesson-image" on storage.objects;
 drop policy if exists "authors delete own lesson-image" on storage.objects;
@@ -475,13 +476,10 @@ insert into storage.buckets (id, name, public)
 values ('lesson-images', 'lesson-images', true)
 on conflict (id) do nothing;
 
--- 7.1 course-covers: публичный select + per-user folder policy для записи
--- (публичный select через URL /storage/v1/object/public/... не требует политики,
---  но политику создаём для list/search API по образцу 0001)
-create policy "course-covers are publicly readable"
-  on storage.objects for select
-  using (bucket_id = 'course-covers');
-
+-- 7.1 course-covers: write-политики per-user folder.
+-- Public read обеспечивается публичностью бакета (raздача через
+-- /storage/v1/object/public/...), отдельная SELECT-политика не нужна
+-- (паттерн из 0003_security_hardening — листинг с клиента не используется).
 create policy "authors upload own course-cover"
   on storage.objects for insert
   to authenticated
@@ -506,11 +504,7 @@ create policy "authors delete own course-cover"
     and (storage.foldername(name))[1] = auth.uid()::text
   );
 
--- 7.2 lesson-images: публичный select + per-user folder policy для записи
-create policy "lesson-images are publicly readable"
-  on storage.objects for select
-  using (bucket_id = 'lesson-images');
-
+-- 7.2 lesson-images: write-политики per-user folder (без SELECT, см. 7.1)
 create policy "authors upload own lesson-image"
   on storage.objects for insert
   to authenticated
