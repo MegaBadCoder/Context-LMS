@@ -110,13 +110,13 @@ export type Database = {
       }
       course_sections: {
         Row: CourseSection
-        Insert: Partial<CourseSection> & { course_id: string; title: string; order_index: number }
+        Insert: Partial<CourseSection> & { course_id: string; title: string }
         Update: Partial<Omit<CourseSection, 'id'>>
         Relationships: []
       }
       lessons: {
         Row: Lesson
-        Insert: Partial<Lesson> & { section_id: string; title: string; slug: string; order_index: number }
+        Insert: Partial<Lesson> & { section_id: string; title: string; slug: string }
         Update: Partial<Omit<Lesson, 'id'>>
         Relationships: []
       }
