@@ -33,7 +33,9 @@ npm run preview    # serve the build locally
 npm run generate   # static prerender (not the default deploy target)
 ```
 
-Tests run via Vitest: `npm test` (run-once) or `npm run test:watch`. Tests live next to source as `*.test.ts` (currently only `shared/lib/*.test.ts` — UI and Supabase calls are intentionally untested). No lint or format script. Type-checking is delegated to Nuxt's generated tsconfig project references — `npx nuxt typecheck`.
+Tests run via Vitest: `npm test` (run-once) or `npm run test:watch`. Tests live next to source as `*.test.ts` (currently only `shared/lib/*.test.ts` — UI юниты намеренно untested). No lint or format script. Type-checking is delegated to Nuxt's generated tsconfig project references — `npx nuxt typecheck`.
+
+**E2E через Playwright:** `tests/e2e/*.spec.ts` запускаются через `npx playwright test`. Setup-проект `auth.setup.ts` логинится через `E2E_EMAIL` / `E2E_PASSWORD` из `.env` и сохраняет storage state в `tests/.auth/user.json` (gitignored). По умолчанию playwright поднимает `npm run dev` сам (`webServer` в `playwright.config.ts`); если порт 3000 занят, передавай `E2E_BASE_URL=http://localhost:3001`. Для верификации UI-фаз пиши тесты в этом стиле — реальные регрессии ловятся, ручной браузерный smoke не масштабируется.
 
 ## Path aliases (important — easy to get wrong)
 
