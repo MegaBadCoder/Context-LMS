@@ -3,6 +3,7 @@ import { toast } from 'vue-sonner'
 import { Pencil, Trash2 } from 'lucide-vue-next'
 import { useCoursesStore, type Course } from '~/entities/course'
 import { DeleteCourseDialog } from '~/features/course-delete'
+import { CourseContentEditor } from '~/widgets/course-content-editor'
 import { slugify } from '~/shared/lib/slugify'
 import { Button } from '~/components/ui/button'
 import { Input } from '~/components/ui/input'
@@ -15,12 +16,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '~/components/ui/select'
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from '~/components/ui/card'
 
 definePageMeta({ ssr: false })
 
@@ -321,17 +316,8 @@ function openDeleteDialog() {
         </div>
       </form>
 
-      <!-- Phase 3 placeholder -->
-      <Card>
-        <CardHeader>
-          <CardTitle>Содержание курса</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p class="text-sm text-muted-foreground">
-            Модули и уроки будут доступны в следующей фазе (Phase 3).
-          </p>
-        </CardContent>
-      </Card>
+      <!-- Course content editor -->
+      <CourseContentEditor :course-id="courseId" />
     </div>
 
     <!-- Delete dialog -->
