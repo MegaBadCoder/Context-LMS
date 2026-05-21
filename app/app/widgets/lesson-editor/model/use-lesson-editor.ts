@@ -1,0 +1,90 @@
+import { ref, shallowRef, watch, onMounted, onBeforeUnmount } from 'vue'
+import type { Ref } from 'vue'
+import { Editor } from '@tiptap/vue-3'
+import StarterKit from '@tiptap/starter-kit'
+import Placeholder from '@tiptap/extension-placeholder'
+import Image from '@tiptap/extension-image'
+import { toast } from 'vue-sonner'
+import type { Lesson } from '~~/types/database.types'
+
+export function useLessonEditor(options: {
+  lesson: Ref<Lesson | null>
+  onSave: (content: unknown) => Promise<void>
+}): {
+  editor: Ref<Editor | null>
+  saveState: Ref<'idle' | 'saving' | 'saved'>
+  flushSave: () => Promise<void>
+} {
+  const editor = shallowRef<Editor | null>(null)
+  const saveState = ref<'idle' | 'saving' | 'saved'>('idle')
+
+  let saveTimer: ReturnType<typeof setTimeout> | null = null
+  let pendingContent: unknown = null
+
+  function initEditor(lesson: Lesson) {
+    const content = lesson.content_json ?? { type: 'doc', content: [{ type: 'paragraph' }] }
+    editor.value = new Editor({
+      content: content as Record<string, unknown>,
+      extensions: [
+        StarterKit,
+        Placeholder.configure({ placeholder: 'Начните писать или нажмите /...' }),
+        Image.configure({ inline: false, allowBase64: false }),
+      ],
+      onUpdate({ editor: e }) {
+        pendingContent = e.getJSON()
+        if (saveTimer) clearTimeout(saveTimer)
+        saveState.value = 'idle'
+        saveTimer = setTimeout(() => {
+          void flushSave()
+        }, 1500)
+      },
+    })
+  }
+
+  watch(
+    options.lesson,
+    (lesson, prev) => {
+      if (lesson && !prev) {
+        initEditor(lesson)
+      }
+    },
+    { immediate: true },
+  )
+
+  async function flushSave(): Promise<void> {
+    if (saveTimer) {
+      clearTimeout(saveTimer)
+      saveTimer = null
+    }
+    if (pendingContent === null) return
+    saveState.value = 'saving'
+    try {
+      await options.onSave(pendingContent)
+      pendingContent = null
+      saveState.value = 'saved'
+      setTimeout(() => {
+        if (saveState.value === 'saved') saveState.value = 'idle'
+      }, 2000)
+    } catch {
+      toast.error('Не удалось сохранить')
+      saveState.value = 'idle'
+    }
+  }
+
+  function handleBeforeUnload() {
+    void flushSave()
+  }
+
+  onMounted(() => {
+    window.addEventListener('beforeunload', handleBeforeUnload)
+  })
+
+  onBeforeUnmount(async () => {
+    window.removeEventListener('beforeunload', handleBeforeUnload)
+    await flushSave()
+    editor.value?.destroy()
+    editor.value = null
+  })
+
+  return { editor, saveState, flushSave }
+}

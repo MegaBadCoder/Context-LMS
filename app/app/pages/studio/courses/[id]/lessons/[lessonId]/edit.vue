@@ -1,38 +1,116 @@
 <script setup lang="ts">
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from '~/components/ui/card'
+import { toast } from 'vue-sonner'
+import { ref, computed, onMounted } from 'vue'
+import { useCoursesStore } from '~/entities/course'
+import { useSectionsStore } from '~/entities/course-section'
+import { useLessonsStore } from '~/entities/lesson'
+import type { Lesson } from '~/entities/lesson'
+import { LessonEditor } from '~/widgets/lesson-editor'
+import { Input } from '~/components/ui/input'
+import { Label } from '~/components/ui/label'
+import { Switch } from '~/components/ui/switch'
 
 definePageMeta({ ssr: false })
 
-const courseId = computed(() => useRoute().params.id as string)
+const route = useRoute()
+const courseId = computed(() => route.params.id as string)
+const lessonId = computed(() => route.params.lessonId as string)
+
+const coursesStore = useCoursesStore()
+const sectionsStore = useSectionsStore()
+const lessonsStore = useLessonsStore()
+
+const capturedLesson = ref<Lesson | null>(null)
+const titleDraft = ref('')
+const isPublishedDraft = ref(false)
+
+onMounted(async () => {
+  if (!coursesStore.loaded) {
+    await coursesStore.fetchAll()
+  }
+  const course = coursesStore.getById(courseId.value)
+  if (!course) {
+    toast.error('Курс не найден')
+    navigateTo('/studio/courses')
+    return
+  }
+
+  if (!sectionsStore.loadedCourses.has(courseId.value)) {
+    await sectionsStore.fetchByCourse(courseId.value)
+  }
+
+  const sectionIds = sectionsStore.sectionsByCourse(courseId.value).map((s) => s.id)
+  const unloadedIds = sectionIds.filter((id) => !lessonsStore.loadedSections.has(id))
+  if (unloadedIds.length > 0) {
+    await lessonsStore.fetchBySectionIds(unloadedIds)
+  }
+
+  const lesson = lessonsStore.lessons.find((l) => l.id === lessonId.value)
+  if (!lesson) {
+    toast.error('Урок не найден')
+    navigateTo(`/studio/courses/${courseId.value}`)
+    return
+  }
+
+  capturedLesson.value = lesson
+  titleDraft.value = lesson.title
+  isPublishedDraft.value = lesson.is_published
+})
+
+async function onTitleBlur() {
+  const trimmed = titleDraft.value.trim()
+  if (!trimmed) {
+    titleDraft.value = capturedLesson.value?.title ?? ''
+    return
+  }
+  if (trimmed === capturedLesson.value?.title) return
+  await lessonsStore.rename(lessonId.value, trimmed)
+  if (capturedLesson.value) capturedLesson.value.title = trimmed
+  toast.success('Название сохранено')
+}
+
+async function onPublishToggle(value: boolean) {
+  isPublishedDraft.value = value
+  try {
+    await lessonsStore.togglePublish(lessonId.value, value)
+    if (capturedLesson.value) capturedLesson.value.is_published = value
+    toast.success(value ? 'Урок опубликован' : 'Урок снят с публикации')
+  } catch {
+    isPublishedDraft.value = !value
+    toast.error('Не удалось изменить статус публикации')
+  }
+}
 </script>
 
 <template>
   <div class="min-h-svh p-6">
-    <div class="mb-6">
+    <!-- Header: breadcrumb + title input + publish switch -->
+    <div class="mx-auto max-w-3xl mb-6 flex items-center gap-4">
       <NuxtLink
         :to="`/studio/courses/${courseId}`"
-        class="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground w-fit"
+        class="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground shrink-0"
       >
         ← К курсу
       </NuxtLink>
+      <Input
+        v-model="titleDraft"
+        placeholder="Название урока"
+        class="flex-1 text-lg font-semibold"
+        @blur="onTitleBlur"
+        @keydown.enter="onTitleBlur"
+      />
+      <div class="flex items-center gap-2 shrink-0">
+        <Label for="publish-toggle" class="text-sm">Опубликовать</Label>
+        <Switch
+          id="publish-toggle"
+          :model-value="isPublishedDraft"
+          @update:model-value="onPublishToggle"
+        />
+      </div>
     </div>
-
-    <div class="mx-auto max-w-2xl">
-      <Card>
-        <CardHeader>
-          <CardTitle>Урок</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p class="text-sm text-muted-foreground">
-            Редактор урока появится в следующей фазе (Phase 4).
-          </p>
-        </CardContent>
-      </Card>
+    <!-- Editor -->
+    <div class="mx-auto max-w-3xl">
+      <LessonEditor v-if="capturedLesson" :lesson="capturedLesson" />
     </div>
   </div>
 </template>
