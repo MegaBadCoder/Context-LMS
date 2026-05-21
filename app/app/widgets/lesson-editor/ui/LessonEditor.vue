@@ -10,6 +10,7 @@ import BubbleToolbar from './BubbleToolbar.vue'
 
 const props = defineProps<{
   lesson: Lesson
+  onInsertTest?: () => Promise<{ assignmentId: string; gate: boolean } | null>
 }>()
 
 const supabase = useSupabaseClient()
@@ -30,6 +31,7 @@ const { editor, saveState } = useLessonEditor({
   // Передаём Ref, не value — user может ещё резолвиться к моменту mount widget'а,
   // а initEditor должен дождаться его, иначе slash extension не подключается.
   authUid,
+  onInsertTest: props.onInsertTest,
 })
 </script>
 

@@ -17,6 +17,7 @@ export interface SlashItem {
 export function createSlashSuggestion(opts: {
   client: SupabaseClient<Database>
   authUid: string
+  onInsertTest?: () => Promise<{ assignmentId: string; gate: boolean } | null>
 }): Extension {
   const items: SlashItem[] = [
     {
@@ -73,6 +74,20 @@ export function createSlashSuggestion(opts: {
         editor.chain().focus().deleteRange(range).run()
         const url = await pickAndUploadImage(opts.client, opts.authUid)
         if (url) editor.chain().focus().setImage({ src: url }).run()
+      },
+    },
+    {
+      name: 'Вставить тест',
+      command: async ({ editor, range }) => {
+        editor.chain().focus().deleteRange(range).run()
+        if (!opts.onInsertTest) return
+        const result = await opts.onInsertTest()
+        if (result) {
+          editor.chain().focus().insertContent({
+            type: 'test_block',
+            attrs: { assignment_id: result.assignmentId, gate: result.gate },
+          }).run()
+        }
       },
     },
   ]

@@ -6,6 +6,8 @@ import { useSectionsStore } from '~/entities/course-section'
 import { useLessonsStore } from '~/entities/lesson'
 import type { Lesson } from '~/entities/lesson'
 import { LessonEditor } from '~/widgets/lesson-editor'
+import { InsertTestDialog } from '~/features/lesson-insert-test'
+import { useTestAssignmentsStore } from '~/entities/test-assignment'
 import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
 import { Switch } from '~/components/ui/switch'
@@ -19,10 +21,14 @@ const lessonId = computed(() => route.params.lessonId as string)
 const coursesStore = useCoursesStore()
 const sectionsStore = useSectionsStore()
 const lessonsStore = useLessonsStore()
+const testAssignmentsStore = useTestAssignmentsStore()
 
 const capturedLesson = ref<Lesson | null>(null)
 const titleDraft = ref('')
 const isPublishedDraft = ref(false)
+
+const insertTestDialogOpen = ref(false)
+let insertTestResolver: ((value: { assignmentId: string; gate: boolean } | null) => void) | null = null
 
 onMounted(async () => {
   if (!coursesStore.loaded) {
@@ -55,7 +61,37 @@ onMounted(async () => {
   capturedLesson.value = lesson
   titleDraft.value = lesson.title
   isPublishedDraft.value = lesson.is_published
+
+  await testAssignmentsStore.fetchByLesson(lessonId.value)
 })
+
+function handleInsertTest(): Promise<{ assignmentId: string; gate: boolean } | null> {
+  return new Promise((resolve) => {
+    insertTestResolver = resolve
+    insertTestDialogOpen.value = true
+  })
+}
+
+async function onTestSelected(testId: string) {
+  insertTestDialogOpen.value = false
+  try {
+    const assignment = await testAssignmentsStore.create({
+      testId,
+      lessonId: lessonId.value,
+    })
+    insertTestResolver?.({ assignmentId: assignment.id, gate: false })
+  } catch (err: unknown) {
+    toast.error(err instanceof Error ? err.message : 'Не удалось вставить тест')
+    insertTestResolver?.(null)
+  }
+  insertTestResolver = null
+}
+
+function onTestCancelled() {
+  insertTestDialogOpen.value = false
+  insertTestResolver?.(null)
+  insertTestResolver = null
+}
 
 async function onTitleBlur() {
   const trimmed = titleDraft.value.trim()
@@ -110,7 +146,13 @@ async function onPublishToggle(value: boolean) {
     </div>
     <!-- Editor -->
     <div class="mx-auto max-w-3xl">
-      <LessonEditor v-if="capturedLesson" :lesson="capturedLesson" />
+      <LessonEditor v-if="capturedLesson" :lesson="capturedLesson" :on-insert-test="handleInsertTest" />
     </div>
   </div>
+
+  <InsertTestDialog
+    v-model:open="insertTestDialogOpen"
+    @selected="onTestSelected"
+    @cancelled="onTestCancelled"
+  />
 </template>

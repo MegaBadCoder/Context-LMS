@@ -9,12 +9,14 @@ import type { Lesson } from '~~/types/database.types'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '~~/types/database.types'
 import { createSlashSuggestion } from './slash-suggestion'
+import { TestBlock } from './test-block-node'
 
 export function useLessonEditor(options: {
   lesson: Ref<Lesson | null>
   onSave: (content: unknown) => Promise<void>
   client?: SupabaseClient<Database>
   authUid?: Ref<string | null>
+  onInsertTest?: () => Promise<{ assignmentId: string; gate: boolean } | null>
 }): {
   editor: Ref<Editor | null>
   saveState: Ref<'idle' | 'saving' | 'saved'>
@@ -33,11 +35,12 @@ export function useLessonEditor(options: {
       StarterKit,
       Placeholder.configure({ placeholder: 'Начните писать или нажмите /...' }),
       Image.configure({ inline: false, allowBase64: false }),
+      TestBlock,
     ]
 
     if (options.client && authUid) {
       extensions.push(
-        createSlashSuggestion({ client: options.client, authUid }),
+        createSlashSuggestion({ client: options.client, authUid, onInsertTest: options.onInsertTest }),
       )
     }
 
