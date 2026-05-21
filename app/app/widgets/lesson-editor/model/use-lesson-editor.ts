@@ -75,10 +75,15 @@ export function useLessonEditor(options: {
       saveTimer = null
     }
     if (pendingContent === null) return
+    // Snapshot перед await: если пользователь продолжает печатать во время сети,
+    // onUpdate перезапишет pendingContent. Без snapshot мы бы занулили его после
+    // await и потеряли новый ввод. Now: новые правки остаются в pendingContent,
+    // и следующий debounce-tick их сохранит.
+    const contentToSave = pendingContent
+    pendingContent = null
     saveState.value = 'saving'
     try {
-      await options.onSave(pendingContent)
-      pendingContent = null
+      await options.onSave(contentToSave)
       saveState.value = 'saved'
       setTimeout(() => {
         if (saveState.value === 'saved') saveState.value = 'idle'
