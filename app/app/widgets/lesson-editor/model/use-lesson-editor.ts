@@ -6,10 +6,15 @@ import Placeholder from '@tiptap/extension-placeholder'
 import Image from '@tiptap/extension-image'
 import { toast } from 'vue-sonner'
 import type { Lesson } from '~~/types/database.types'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import type { Database } from '~~/types/database.types'
+import { createSlashSuggestion } from './slash-suggestion'
 
 export function useLessonEditor(options: {
   lesson: Ref<Lesson | null>
   onSave: (content: unknown) => Promise<void>
+  client?: SupabaseClient<Database>
+  authUid?: string | null
 }): {
   editor: Ref<Editor | null>
   saveState: Ref<'idle' | 'saving' | 'saved'>
@@ -23,13 +28,22 @@ export function useLessonEditor(options: {
 
   function initEditor(lesson: Lesson) {
     const content = lesson.content_json ?? { type: 'doc', content: [{ type: 'paragraph' }] }
+
+    const extensions = [
+      StarterKit,
+      Placeholder.configure({ placeholder: 'Начните писать или нажмите /...' }),
+      Image.configure({ inline: false, allowBase64: false }),
+    ]
+
+    if (options.client && options.authUid) {
+      extensions.push(
+        createSlashSuggestion({ client: options.client, authUid: options.authUid }),
+      )
+    }
+
     editor.value = new Editor({
       content: content as Record<string, unknown>,
-      extensions: [
-        StarterKit,
-        Placeholder.configure({ placeholder: 'Начните писать или нажмите /...' }),
-        Image.configure({ inline: false, allowBase64: false }),
-      ],
+      extensions,
       onUpdate({ editor: e }) {
         pendingContent = e.getJSON()
         if (saveTimer) clearTimeout(saveTimer)

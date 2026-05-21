@@ -1,13 +1,19 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { EditorContent } from '@tiptap/vue-3'
+import { useSupabaseClient, useSupabaseUser } from '#imports'
 import type { Lesson } from '~~/types/database.types'
 import { useLessonsStore } from '~/entities/lesson'
 import { useLessonEditor } from '../model/use-lesson-editor'
+import BubbleToolbar from './BubbleToolbar.vue'
 
 const props = defineProps<{
   lesson: Lesson
 }>()
+
+const supabase = useSupabaseClient()
+const user = useSupabaseUser()
+const authUid = computed(() => user.value?.id ?? null)
 
 const lessonsStore = useLessonsStore()
 const lessonRef = computed<Lesson | null>(() => props.lesson)
@@ -17,6 +23,8 @@ const { editor, saveState } = useLessonEditor({
   onSave: async (content) => {
     await lessonsStore.updateContent(props.lesson.id, content)
   },
+  client: supabase,
+  authUid: authUid.value,
 })
 </script>
 
@@ -26,6 +34,7 @@ const { editor, saveState } = useLessonEditor({
       <span v-if="saveState === 'saving'">Сохранение…</span>
       <span v-else-if="saveState === 'saved'">Сохранено</span>
     </div>
+    <BubbleToolbar v-if="editor" :editor="editor" />
     <EditorContent :editor="editor ?? undefined" class="tiptap-content" />
   </div>
 </template>
