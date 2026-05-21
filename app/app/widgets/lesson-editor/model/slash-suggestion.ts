@@ -81,6 +81,12 @@ export function createSlashSuggestion(opts: {
     char: '/',
     items: ({ query }) =>
       items.filter((item) => item.name.toLowerCase().includes(query.toLowerCase())).slice(0, 10),
+    // top-level command — TipTap вызывает его когда SlashMenu.vue делает
+    // props.command(item). Без этого callback'а клик/Enter не делал ничего
+    // (silent no-op), пункт меню подсвечивался но блок не применялся.
+    command: ({ editor, range, props }) => {
+      void (props as SlashItem).command({ editor, range })
+    },
     render: () => {
       let component: VueRenderer
       let popup: HTMLElement

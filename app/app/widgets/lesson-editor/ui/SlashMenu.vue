@@ -43,8 +43,12 @@ defineExpose({ onKeyDown })
 </script>
 
 <template>
+  <!-- mousedown.prevent на корневом div предотвращает блюр editor'а при клике
+       по button'ам внутри popup'а. Без этого focus уходит на button → Suggestion
+       видит lost selection → onExit раньше чем click handler запустит command. -->
   <div
     class="bg-popover border rounded-md shadow-md py-1 min-w-[200px] max-h-[300px] overflow-y-auto"
+    @mousedown.prevent
   >
     <button
       v-for="(item, index) in items"
