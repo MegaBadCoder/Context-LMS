@@ -1,0 +1,5 @@
+export { useSectionsStore } from './model/store'
+export { default as SectionRow } from './ui/SectionRow.vue'
+export type { CourseSection } from '~~/types/database.types'
+export type { CreateSectionInput } from './api/create'
+export type { SectionPatch } from './api/update'
