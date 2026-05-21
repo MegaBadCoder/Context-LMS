@@ -89,7 +89,7 @@ async function saveSettings(): Promise<void> {
 </script>
 
 <template>
-  <NodeViewWrapper class="my-3">
+  <NodeViewWrapper class="my-3" data-type="test-block">
     <Card>
       <CardContent class="p-4">
         <div class="flex items-start justify-between gap-3">
