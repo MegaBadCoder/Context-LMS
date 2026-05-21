@@ -9,11 +9,19 @@
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
+    "test:e2e:debug": "playwright test --debug"
   },
   "dependencies": {
     "@nuxtjs/supabase": "^2.0.8",
     "@pinia/nuxt": "^0.11.3",
+    "@tiptap/extension-image": "^3.23.5",
+    "@tiptap/extension-placeholder": "^3.23.5",
+    "@tiptap/starter-kit": "^3.23.5",
+    "@tiptap/suggestion": "^3.23.5",
+    "@tiptap/vue-3": "^3.23.5",
     "@vueuse/core": "^13.9.0",
     "@vueuse/integrations": "^13.1.0",
     "class-variance-authority": "^0.7.1",
@@ -30,8 +38,10 @@
     "vue-sonner": "^2.0.9"
   },
   "devDependencies": {
+    "@playwright/test": "^1.60.0",
     "@tailwindcss/vite": "^4.3.0",
     "@types/sortablejs": "^1.15.8",
+    "dotenv": "^17.4.2",
     "tailwindcss": "^4.3.0",
     "typescript": "^6.0.3",
     "vitest": "^3.2.0"

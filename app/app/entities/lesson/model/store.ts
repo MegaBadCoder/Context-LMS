@@ -6,6 +6,8 @@ import { createLesson, type CreateLessonInput } from '../api/create'
 import { renameLesson } from '../api/rename'
 import { deleteLesson } from '../api/delete'
 import { moveAndReorderLessons, type LessonMoveOp } from '../api/move-and-reorder'
+import { updateLessonContent } from '../api/update-content'
+import { toggleLessonPublish } from '../api/toggle-publish'
 
 export const useLessonsStore = defineStore('lessons', () => {
   const lessons = ref<Lesson[]>([])
@@ -66,6 +68,20 @@ export const useLessonsStore = defineStore('lessons', () => {
     lessons.value = lessons.value.filter((l) => l.id !== id)
   }
 
+  async function updateContent(id: string, contentJson: unknown): Promise<void> {
+    const client = useSupabaseClient()
+    const updated = await updateLessonContent(client as Parameters<typeof updateLessonContent>[0], id, contentJson)
+    const idx = lessons.value.findIndex((l) => l.id === id)
+    if (idx !== -1) lessons.value[idx] = updated
+  }
+
+  async function togglePublish(id: string, isPublished: boolean): Promise<void> {
+    const client = useSupabaseClient()
+    const updated = await toggleLessonPublish(client as Parameters<typeof toggleLessonPublish>[0], id, isPublished)
+    const idx = lessons.value.findIndex((l) => l.id === id)
+    if (idx !== -1) lessons.value[idx] = updated
+  }
+
   async function moveAndReorder(ops: LessonMoveOp[]): Promise<void> {
     const client = useSupabaseClient()
     // Optimistically update state
@@ -88,5 +104,7 @@ export const useLessonsStore = defineStore('lessons', () => {
     rename,
     remove,
     moveAndReorder,
+    updateContent,
+    togglePublish,
   }
 })
