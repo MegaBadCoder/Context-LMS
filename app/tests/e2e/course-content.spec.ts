@@ -128,6 +128,124 @@ test.describe('Содержание курса: модули и уроки', () 
     await expect(page.getByText(lessonTitle)).toHaveCount(0, { timeout: 8_000 })
   })
 
+  test('reorder уроков внутри модуля через DnD', async ({ page }) => {
+    const ts = Date.now()
+    const courseId = await createCourse(page, `E2E DnD курс ${ts}`)
+    await gotoHydrated(page, `/studio/courses/${courseId}`)
+
+    // Создаём модуль
+    const sectionTitle = `E2E DnD модуль ${ts}`
+    await page.getByPlaceholder('Название нового модуля').fill(sectionTitle)
+    await page.getByPlaceholder('Название нового модуля').press('Enter')
+    await expect(page.getByText(sectionTitle).first()).toBeVisible({ timeout: 8_000 })
+
+    // Создаём 3 урока с небольшими паузами для уникальных slug
+    const lessonA = `DnD Урок А ${ts}`
+    const lessonInput = page.getByPlaceholder('Название нового урока').first()
+    await lessonInput.fill(lessonA)
+    await lessonInput.press('Enter')
+    await expect(page.getByText(lessonA).first()).toBeVisible({ timeout: 8_000 })
+
+    await page.waitForTimeout(100)
+    const lessonB = `DnD Урок Б ${ts + 1}`
+    await page.getByPlaceholder('Название нового урока').first().fill(lessonB)
+    await page.getByPlaceholder('Название нового урока').first().press('Enter')
+    await expect(page.getByText(lessonB).first()).toBeVisible({ timeout: 8_000 })
+
+    await page.waitForTimeout(100)
+    const lessonC = `DnD Урок В ${ts + 2}`
+    await page.getByPlaceholder('Название нового урока').first().fill(lessonC)
+    await page.getByPlaceholder('Название нового урока').first().press('Enter')
+    await expect(page.getByText(lessonC).first()).toBeVisible({ timeout: 8_000 })
+
+    // Запоминаем первый lesson-id до drag
+    const firstLessonBefore = await page.locator('[data-lesson-id]').first().getAttribute('data-lesson-id')
+
+    // Тащим первый урок на третий
+    const firstLesson = page.locator('[data-lesson-id]').first()
+    const thirdLesson = page.locator('[data-lesson-id]').nth(2)
+    await firstLesson.dragTo(thirdLesson)
+    await page.waitForTimeout(500)
+
+    // Reload и проверяем, что порядок изменился
+    await page.reload()
+    await page.waitForLoadState('networkidle')
+
+    const firstLessonAfter = await page.locator('[data-lesson-id]').first().getAttribute('data-lesson-id')
+    expect(firstLessonAfter).not.toEqual(firstLessonBefore)
+  })
+
+  test('перенос урока между модулями через DnD', async ({ page }) => {
+    const ts = Date.now()
+    const courseId = await createCourse(page, `E2E Cross DnD курс ${ts}`)
+    await gotoHydrated(page, `/studio/courses/${courseId}`)
+
+    // Создаём модуль A
+    const sectionA = `Модуль А ${ts}`
+    await page.getByPlaceholder('Название нового модуля').fill(sectionA)
+    await page.getByPlaceholder('Название нового модуля').press('Enter')
+    await expect(page.getByText(sectionA).first()).toBeVisible({ timeout: 8_000 })
+
+    // Уроки в модуле A
+    const lessonA1 = `А1 урок ${ts}`
+    await page.getByPlaceholder('Название нового урока').first().fill(lessonA1)
+    await page.getByPlaceholder('Название нового урока').first().press('Enter')
+    await expect(page.getByText(lessonA1).first()).toBeVisible({ timeout: 8_000 })
+
+    await page.waitForTimeout(100)
+    const lessonA2 = `А2 урок ${ts + 1}`
+    await page.getByPlaceholder('Название нового урока').first().fill(lessonA2)
+    await page.getByPlaceholder('Название нового урока').first().press('Enter')
+    await expect(page.getByText(lessonA2).first()).toBeVisible({ timeout: 8_000 })
+
+    // Создаём модуль B
+    await page.waitForTimeout(100)
+    const sectionB = `Модуль Б ${ts + 2}`
+    await page.getByPlaceholder('Название нового модуля').fill(sectionB)
+    await page.getByPlaceholder('Название нового модуля').press('Enter')
+    await expect(page.getByText(sectionB).first()).toBeVisible({ timeout: 8_000 })
+
+    // Уроки в модуле B
+    await page.waitForTimeout(100)
+    const lessonB1 = `Б1 урок ${ts + 3}`
+    await page.getByPlaceholder('Название нового урока').last().fill(lessonB1)
+    await page.getByPlaceholder('Название нового урока').last().press('Enter')
+    await expect(page.getByText(lessonB1).first()).toBeVisible({ timeout: 8_000 })
+
+    await page.waitForTimeout(100)
+    const lessonB2 = `Б2 урок ${ts + 4}`
+    await page.getByPlaceholder('Название нового урока').last().fill(lessonB2)
+    await page.getByPlaceholder('Название нового урока').last().press('Enter')
+    await expect(page.getByText(lessonB2).first()).toBeVisible({ timeout: 8_000 })
+
+    // Запоминаем data-lesson-id для A1 (первый урок)
+    const a1Id = await page.locator('[data-lesson-id]').first().getAttribute('data-lesson-id')
+    if (!a1Id) throw new Error('Не удалось получить data-lesson-id для урока A1')
+
+    // Тащим A1 на B2 (последний урок модуля B)
+    const a1Lesson = page.locator('[data-lesson-id]').first()
+    const b2Lesson = page.locator('[data-lesson-id]').last()
+    await a1Lesson.dragTo(b2Lesson)
+    await page.waitForTimeout(500)
+
+    // Reload и проверяем, что A1 теперь в секции модуля B
+    await page.reload()
+    await page.waitForLoadState('networkidle')
+
+    // Получаем секцию-родителя (data-section-id) для a1Id
+    const a1Element = page.locator(`[data-lesson-id="${a1Id}"]`)
+    await expect(a1Element).toBeVisible({ timeout: 8_000 })
+
+    // Найти родительский контейнер с data-section-id для перенесённого урока
+    const sectionBId = await page.locator('[data-section-id]').filter({ has: page.locator(`[data-lesson-id="${a1Id}"]`) }).first().getAttribute('data-section-id')
+    // Также получим data-section-id модуля A (первая секция)
+    const sectionAId = await page.locator('[data-section-id]').first().getAttribute('data-section-id')
+
+    // A1 должен быть в другой секции, чем изначальная секция A
+    expect(sectionBId).not.toBeNull()
+    expect(sectionBId).not.toEqual(sectionAId)
+  })
+
   test('удаление модуля с уроками — confirm показывает count', async ({ page }) => {
     const courseId = await createCourse(page, `E2E курс ${Date.now()}`)
     await gotoHydrated(page, `/studio/courses/${courseId}`)

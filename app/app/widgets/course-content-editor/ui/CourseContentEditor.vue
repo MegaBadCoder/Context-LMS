@@ -6,6 +6,7 @@ import { RenameSectionDialog } from '~/features/section-rename'
 import { DeleteSectionDialog } from '~/features/section-delete'
 import { RenameLessonDialog } from '~/features/lesson-rename'
 import { DeleteLessonDialog } from '~/features/lesson-delete'
+import { useCourseContentDnd } from '~/features/course-content-dnd'
 import { Input } from '~/components/ui/input'
 
 const props = defineProps<{
@@ -14,6 +15,11 @@ const props = defineProps<{
 
 const sectionsStore = useSectionsStore()
 const lessonsStore = useLessonsStore()
+
+// DnD refs
+const sectionsContainerRef = ref<HTMLElement | null>(null)
+const lessonsContainersBySection = ref<Record<string, HTMLElement | null>>({})
+useCourseContentDnd({ sectionsContainer: sectionsContainerRef, lessonsContainersBySection }, props.courseId)
 
 // Expanded state per section
 const expandedById = ref<Record<string, boolean>>({})
@@ -114,7 +120,7 @@ function onLessonDeleted() {
     </div>
 
     <!-- Sections list -->
-    <div class="flex flex-col gap-3">
+    <div ref="sectionsContainerRef" class="flex flex-col gap-3">
       <div
         v-for="section in sections"
         :key="section.id"
@@ -133,6 +139,8 @@ function onLessonDeleted() {
         <!-- Lessons (expanded) -->
         <div
           v-if="expandedById[section.id] ?? true"
+          :ref="(el) => { if (el) lessonsContainersBySection[section.id] = el as HTMLElement; else delete lessonsContainersBySection[section.id] }"
+          :data-section-id="section.id"
           class="ml-6 flex flex-col gap-0.5"
         >
           <LessonRow
