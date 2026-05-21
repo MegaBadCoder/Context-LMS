@@ -46,12 +46,13 @@ export function useCourseContentDnd(
 
   // ── Lessons sortable per section ────────────────────────────────────────────
 
-  const mountedSectionIds = new Set<string>()
-  const lessonHandles: Array<{ stop: () => void }> = []
+  // Per-section handles, не плоский массив — при collapse секции (v-if в widget'е)
+  // DOM element уничтожается; чтобы re-expand снова получил sortable, нужно
+  // stop'ать старый handle и удалить из tracking'а при null ref-callback.
+  const lessonHandlesBySection = new Map<string, { stop: () => void }>()
 
   function mountLessonsForSection(sectionId: string, el: HTMLElement) {
-    if (mountedSectionIds.has(sectionId)) return
-    mountedSectionIds.add(sectionId)
+    if (lessonHandlesBySection.has(sectionId)) return
 
     const lessonItems = computed(() => lessonsStore.lessonsBySection(sectionId))
     const elRef = ref(el) as Ref<HTMLElement | null>
@@ -133,16 +134,31 @@ export function useCourseContentDnd(
       },
     })
 
-    lessonHandles.push(handle)
+    lessonHandlesBySection.set(sectionId, handle)
   }
 
-  // Watch for new section containers becoming available
+  function unmountLessonsForSection(sectionId: string) {
+    const handle = lessonHandlesBySection.get(sectionId)
+    if (!handle) return
+    handle.stop()
+    lessonHandlesBySection.delete(sectionId)
+  }
+
+  // Watch for new section containers becoming available — а также за их
+  // размонтированием (callback ref в widget'е удаляет ключ при v-if=false).
   watch(
     () => ({ ...refs.lessonsContainersBySection.value }),
     (containers) => {
+      // Mount: появились новые контейнеры
       for (const [sectionId, el] of Object.entries(containers)) {
-        if (el && !mountedSectionIds.has(sectionId)) {
+        if (el && !lessonHandlesBySection.has(sectionId)) {
           mountLessonsForSection(sectionId, el)
+        }
+      }
+      // Unmount: ключи, которые были mount'ed, но теперь отсутствуют в containers
+      for (const sectionId of [...lessonHandlesBySection.keys()]) {
+        if (!(sectionId in containers)) {
+          unmountLessonsForSection(sectionId)
         }
       }
     },
@@ -151,8 +167,9 @@ export function useCourseContentDnd(
 
   onUnmounted(() => {
     sectionsHandle.stop()
-    for (const h of lessonHandles) {
-      h.stop()
+    for (const handle of lessonHandlesBySection.values()) {
+      handle.stop()
     }
+    lessonHandlesBySection.clear()
   })
 }
