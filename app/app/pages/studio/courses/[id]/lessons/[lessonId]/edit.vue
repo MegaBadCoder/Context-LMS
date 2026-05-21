@@ -5,6 +5,7 @@ import { useCoursesStore } from '~/entities/course'
 import { useSectionsStore } from '~/entities/course-section'
 import { useLessonsStore } from '~/entities/lesson'
 import type { Lesson } from '~/entities/lesson'
+import { useTestsStore } from '~/entities/test'
 import { LessonEditor } from '~/widgets/lesson-editor'
 import { InsertTestDialog } from '~/features/lesson-insert-test'
 import { useTestAssignmentsStore } from '~/entities/test-assignment'
@@ -22,6 +23,7 @@ const coursesStore = useCoursesStore()
 const sectionsStore = useSectionsStore()
 const lessonsStore = useLessonsStore()
 const testAssignmentsStore = useTestAssignmentsStore()
+const testsStore = useTestsStore()
 
 const capturedLesson = ref<Lesson | null>(null)
 const titleDraft = ref('')
@@ -62,7 +64,14 @@ onMounted(async () => {
   titleDraft.value = lesson.title
   isPublishedDraft.value = lesson.is_published
 
-  await testAssignmentsStore.fetchByLesson(lessonId.value)
+  // Параллельно загружаем assignments урока и библиотеку тестов автора —
+  // TestBlockNodeView подтягивает title теста из useTestsStore при рендере
+  // карточек. Без этого fetch'а cold reload показывал 'Тест' placeholder
+  // и не рендерил ссылку «Открыть тест в студии».
+  await Promise.all([
+    testAssignmentsStore.fetchByLesson(lessonId.value),
+    testsStore.loaded ? Promise.resolve() : testsStore.fetchAll(),
+  ])
 })
 
 function handleInsertTest(): Promise<{ assignmentId: string; gate: boolean } | null> {
