@@ -13,9 +13,13 @@ import {
   CardTitle,
 } from '~/components/ui/card'
 import type { UserProfile } from '~~/types/database.types'
+import { extractId } from '~/shared/lib/require-user'
 
 const supabase = useSupabaseClient()
 const user = useSupabaseUser()
+// @nuxtjs/supabase v2 кладёт JWT payload — id в `sub`, не `id`. До этого фикса
+// все upload/update-paths молча падали в guard'ы.
+const userId = computed(() => extractId(user.value))
 
 const profile = ref<UserProfile | null>(null)
 const displayName = ref('')
@@ -39,12 +43,12 @@ const initials = computed(() => {
 })
 
 async function loadProfile() {
-  if (!user.value?.id) return
+  if (!userId.value) return
   loading.value = true
   const { data, error } = await supabase
     .from('user_profiles')
     .select('*')
-    .eq('user_id', user.value.id)
+    .eq('user_id', userId.value)
     .single()
   loading.value = false
   if (error) {
@@ -56,7 +60,7 @@ async function loadProfile() {
 }
 
 async function saveName() {
-  if (!user.value?.id) return
+  if (!userId.value) return
   const trimmed = displayName.value.trim()
   if (!trimmed) {
     toast.error('Имя не может быть пустым.')
@@ -66,7 +70,7 @@ async function saveName() {
   const { data, error } = await supabase
     .from('user_profiles')
     .update({ display_name: trimmed })
-    .eq('user_id', user.value.id)
+    .eq('user_id', userId.value)
     .select()
     .single()
   saving.value = false
@@ -89,10 +93,10 @@ function pickCover() {
 type ImageKind = 'avatar' | 'cover'
 
 async function uploadImage(kind: ImageKind, file: File) {
-  if (!user.value?.id) return
+  if (!userId.value) return
   const bucket = kind === 'avatar' ? 'avatars' : 'covers'
   const column: 'avatar_url' | 'cover_image' = kind === 'avatar' ? 'avatar_url' : 'cover_image'
-  const path = `${user.value.id}/${kind}`
+  const path = `${userId.value}/${kind}`
 
   const { error: uploadError } = await supabase.storage
     .from(bucket)
@@ -109,7 +113,7 @@ async function uploadImage(kind: ImageKind, file: File) {
   const { data: updated, error: updateError } = await supabase
     .from('user_profiles')
     .update(update)
-    .eq('user_id', user.value.id)
+    .eq('user_id', userId.value)
     .select()
     .single()
   if (updateError) {

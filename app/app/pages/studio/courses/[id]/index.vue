@@ -5,6 +5,7 @@ import { useCoursesStore, type Course } from '~/entities/course'
 import { DeleteCourseDialog } from '~/features/course-delete'
 import { CourseContentEditor } from '~/widgets/course-content-editor'
 import { slugify } from '~/shared/lib/slugify'
+import { extractId } from '~/shared/lib/require-user'
 import { Button } from '~/components/ui/button'
 import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
@@ -86,7 +87,9 @@ async function handleCoverUpload(file: File) {
     return
   }
 
-  const authUid = user.value?.id
+  // @nuxtjs/supabase v2 кладёт JWT payload в useSupabaseUser — id находится в `sub`,
+  // а не в `id`. До этого фикса cover upload молча падал в guard ниже.
+  const authUid = extractId(user.value)
   if (!authUid) {
     toast.error('Не авторизован')
     return

@@ -4,6 +4,7 @@ import { EditorContent } from '@tiptap/vue-3'
 import { useSupabaseClient, useSupabaseUser } from '#imports'
 import type { Lesson } from '~~/types/database.types'
 import { useLessonsStore } from '~/entities/lesson'
+import { extractId } from '~/shared/lib/require-user'
 import { useLessonEditor } from '../model/use-lesson-editor'
 import BubbleToolbar from './BubbleToolbar.vue'
 
@@ -13,7 +14,9 @@ const props = defineProps<{
 
 const supabase = useSupabaseClient()
 const user = useSupabaseUser()
-const authUid = computed(() => user.value?.id ?? null)
+// @nuxtjs/supabase v2 кладёт JWT payload — UUID находится в `sub`, не `id`.
+// extractId покрывает оба случая (id или sub).
+const authUid = computed(() => extractId(user.value) ?? null)
 
 const lessonsStore = useLessonsStore()
 const lessonRef = computed<Lesson | null>(() => props.lesson)
@@ -24,7 +27,9 @@ const { editor, saveState } = useLessonEditor({
     await lessonsStore.updateContent(props.lesson.id, content)
   },
   client: supabase,
-  authUid: authUid.value,
+  // Передаём Ref, не value — user может ещё резолвиться к моменту mount widget'а,
+  // а initEditor должен дождаться его, иначе slash extension не подключается.
+  authUid,
 })
 </script>
 
@@ -40,6 +45,10 @@ const { editor, saveState } = useLessonEditor({
 </template>
 
 <style scoped>
+/* Tailwind v4 требует @reference для @apply в scoped Vue styles —
+   иначе утилиты вроде text-3xl не разрешаются на этапе компиляции. */
+@reference "~/assets/css/tailwind.css";
+
 .tiptap-content :deep(.ProseMirror) {
   @apply min-h-[40vh] outline-none;
 }

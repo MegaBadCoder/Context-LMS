@@ -14,7 +14,7 @@ export function useLessonEditor(options: {
   lesson: Ref<Lesson | null>
   onSave: (content: unknown) => Promise<void>
   client?: SupabaseClient<Database>
-  authUid?: string | null
+  authUid?: Ref<string | null>
 }): {
   editor: Ref<Editor | null>
   saveState: Ref<'idle' | 'saving' | 'saved'>
@@ -26,7 +26,7 @@ export function useLessonEditor(options: {
   let saveTimer: ReturnType<typeof setTimeout> | null = null
   let pendingContent: unknown = null
 
-  function initEditor(lesson: Lesson) {
+  function initEditor(lesson: Lesson, authUid: string | null) {
     const content = lesson.content_json ?? { type: 'doc', content: [{ type: 'paragraph' }] }
 
     const extensions = [
@@ -35,9 +35,9 @@ export function useLessonEditor(options: {
       Image.configure({ inline: false, allowBase64: false }),
     ]
 
-    if (options.client && options.authUid) {
+    if (options.client && authUid) {
       extensions.push(
-        createSlashSuggestion({ client: options.client, authUid: options.authUid }),
+        createSlashSuggestion({ client: options.client, authUid }),
       )
     }
 
@@ -55,11 +55,15 @@ export function useLessonEditor(options: {
     })
   }
 
+  // Ждём пока оба lesson и authUid (если client передан) станут non-null.
+  // Раньше initEditor запускался по первому non-null lesson, но в этот момент
+  // useSupabaseUser() мог ещё резолвиться → authUid был null → slash extension
+  // не подключался никогда, и slash-меню не работало.
   watch(
-    options.lesson,
-    (lesson, prev) => {
-      if (lesson && !prev) {
-        initEditor(lesson)
+    [options.lesson, () => options.authUid?.value ?? null],
+    ([lesson, authUid]) => {
+      if (!editor.value && lesson && (!options.client || authUid)) {
+        initEditor(lesson, authUid)
       }
     },
     { immediate: true },
