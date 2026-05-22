@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, inject } from 'vue'
 import { NodeViewWrapper } from '@tiptap/vue-3'
 import type { NodeViewProps } from '@tiptap/vue-3'
 import { useTestAssignmentsStore } from '~/entities/test-assignment'
 import { useTestsStore } from '~/entities/test'
 import {
   startPreview,
+  startReal,
   fetchAttemptForTaking,
   fetchAttemptForResults,
   submitAttempt,
@@ -19,6 +20,11 @@ import { Button } from '~/components/ui/button'
 import InlineTestTaking from './InlineTestTaking.vue'
 
 const props = defineProps<NodeViewProps>()
+
+const { mode, enrollmentId } = inject('lessonViewerContext', {
+  mode: ref<'preview' | 'real'>('preview'),
+  enrollmentId: ref<string | null>(null),
+})
 
 const testAssignmentsStore = useTestAssignmentsStore()
 const testsStore = useTestsStore()
@@ -45,13 +51,28 @@ const passed = computed(() =>
     : false,
 )
 
-// Invariant I2: NULL FKs — startPreview sends assignment_id: null, enrollment_id: null
+// Invariant I2: preview → NULL FKs via startPreview
+// Invariant I real-mode: real → both FKs via startReal (programmer error if null)
 async function startAttempt() {
   if (!test.value) return
   loading.value = true
   error.value = null
   try {
-    const { attemptId: id } = await startPreview(test.value.id)
+    let id: string
+    if (mode.value === 'real') {
+      if (!assignment.value || !enrollmentId.value) {
+        throw new Error('Real mode requires assignmentId and enrollmentId')
+      }
+      const result = await startReal({
+        testId: test.value.id,
+        assignmentId: assignment.value.id,
+        enrollmentId: enrollmentId.value,
+      })
+      id = result.attemptId
+    } else {
+      const result = await startPreview(test.value.id)
+      id = result.attemptId
+    }
     attemptId.value = id
     attemptPayload.value = await fetchAttemptForTaking(id)
     // questionsStore.byTest[testId] is the snapshot source for submitAttempt and

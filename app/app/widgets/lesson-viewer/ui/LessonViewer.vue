@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { shallowRef, watch, onBeforeUnmount } from 'vue'
+import { shallowRef, watch, onBeforeUnmount, provide, toRef } from 'vue'
 import { Editor, EditorContent } from '@tiptap/vue-3'
 import StarterKit from '@tiptap/starter-kit'
 import Image from '@tiptap/extension-image'
@@ -8,7 +8,14 @@ import { ViewerTestBlock } from '../model/test-block-node'
 
 const props = defineProps<{
   lesson: Lesson
+  mode?: 'preview' | 'real'
+  enrollmentId?: string | null
 }>()
+
+provide('lessonViewerContext', {
+  mode: toRef(props, 'mode'),
+  enrollmentId: toRef(props, 'enrollmentId'),
+})
 
 const editor = shallowRef<Editor | null>(null)
 
