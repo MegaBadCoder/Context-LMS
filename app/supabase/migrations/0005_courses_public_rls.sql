@@ -37,12 +37,16 @@ drop policy if exists "test_match_pairs enrolled select" on public.test_match_pa
 -- ============================================================
 -- 1. Вспомогательная функция: тесты, доступные enrolled-ученику
 -- ============================================================
--- SECURITY INVOKER — работает от имени вызывающего (auth.uid() корректен).
--- search_path зафиксирован по образцу 0003 (Security Advisor).
+-- SECURITY DEFINER — обязательно. Без этого вызов изнутри политик `tests
+-- enrolled select` запускает RLS на test_assignments, чья политика
+-- `test_assignments author all` (0002) ссылается обратно на tests →
+-- infinite recursion в политиках. DEFINER обходит RLS внутри функции тела,
+-- но это безопасно: функция не принимает аргументов, фильтрует строго по
+-- auth.uid() и возвращает только uuid'ы. search_path зафиксирован.
 
 create or replace function public.enrolled_test_ids()
 returns setof uuid
-language sql security invoker stable
+language sql security definer stable
 set search_path = public
 as $$
   select ta.test_id
@@ -57,6 +61,10 @@ as $$
     )
   )
 $$;
+
+-- Доступ к функции — только для authenticated (anon не должен дёргать).
+revoke all on function public.enrolled_test_ids() from public, anon;
+grant execute on function public.enrolled_test_ids() to authenticated;
 
 -- ============================================================
 -- 2. course_sections — select для anon и authenticated
