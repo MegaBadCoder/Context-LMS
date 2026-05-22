@@ -47,5 +47,10 @@ const { editor, saveState } = useLessonEditor({
 </template>
 
 <style scoped>
+@reference "~/assets/css/tailwind.css";
 @import '~/assets/css/tiptap-content.css';
+
+.tiptap-content :deep(.ProseMirror) {
+  @apply min-h-[40vh];
+}
 </style>

@@ -5,7 +5,7 @@
 @reference "./tailwind.css";
 
 .tiptap-content :deep(.ProseMirror) {
-  @apply min-h-[40vh] outline-none;
+  @apply outline-none;
 }
 .tiptap-content :deep(h1) {
   @apply text-3xl font-bold mt-6 mb-3;

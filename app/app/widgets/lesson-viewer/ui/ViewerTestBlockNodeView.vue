@@ -54,6 +54,9 @@ async function startAttempt() {
     const { attemptId: id } = await startPreview(test.value.id)
     attemptId.value = id
     attemptPayload.value = await fetchAttemptForTaking(id)
+    // questionsStore.byTest[testId] is the snapshot source for submitAttempt and
+    // QuestionMatching's option pool — pre-fill before mounting InlineTestTaking.
+    await questionsStore.fetchForTest(test.value.id)
     state.value = 'taking'
   } catch (err: unknown) {
     error.value = err instanceof Error ? err.message : 'Не удалось начать тест'
