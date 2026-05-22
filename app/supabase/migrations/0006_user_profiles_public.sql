@@ -1,40 +1,25 @@
--- Миграция 0006: публичный select для user_profiles + SECURITY DEFINER функция
--- для лендинга курсов.
+-- Миграция 0006: SECURITY DEFINER RPC для лендинга курса.
 --
--- Вариант A: broadens RLS to allow anon SELECT on user_profiles (рекомендуется).
--- Вариант B: SECURITY DEFINER функция get_course_landing() — обходит RLS для
---   публичных данных, вызывается из /courses/[authorSlug]/[slug].vue через RPC.
+-- Лендинг `/courses/<authorSlug>/<slug>.vue` (anon-доступен) должен показывать
+-- title курса + display_name/avatar автора. Прямой SELECT на user_profiles
+-- открывал бы anon'у внутренние поля (is_active, author_activated_at, updated_at).
+-- RPC возвращает только публично-полезные данные.
 --
--- Инвариант I5: anon access to published landing works.
--- Существующие политики из 0001 не затрагиваются (additive only).
+-- Поэтому: НЕ добавляем `user_profiles public select using (true)` policy.
+-- Лендинг вызывает `client.rpc('get_course_landing', {...})`.
 
 -- ============================================================
 -- 0. Дроп объектов этой миграции (идемпотентный повторный запуск)
 -- ============================================================
 
-drop policy if exists "user_profiles public select" on public.user_profiles;
 drop function if exists public.get_course_landing(text, text) cascade;
 
 -- ============================================================
--- 1. Публичный select для user_profiles (slug-lookup + author info)
+-- 1. SECURITY DEFINER RPC для лендинга курса
 -- ============================================================
--- Позволяет анонимным пользователям находить профиль автора по slug
--- при отображении лендинга курса (например /courses/<authorSlug>/<courseSlug>).
--- Только публично-полезные поля видны через представление — этот подход
--- делает ALL поля user_profiles доступными. Если нужны ограничения,
--- используйте Вариант B (RPC функцию) вместо этой политики.
-
-create policy "user_profiles public select"
-  on public.user_profiles for select
-  to anon, authenticated
-  using (true);
-
--- ============================================================
--- 2. (Альтернатива) SECURITY DEFINER RPC для лендинга курса
--- ============================================================
--- Если не хотите открывать весь user_profiles для anon — используйте
--- эту функцию вместо прямых запросов из landing page.
--- Возвращает JSON с данными курса + автора для опубликованного курса.
+-- Возвращает JSON с {course, author} для опубликованного курса.
+-- SECURITY DEFINER обходит RLS на user_profiles — функция сама выбирает
+-- только публично-разрешённые поля (display_name, avatar_url, user_id).
 -- search_path зафиксирован (Supabase Security Advisor требование).
 
 create or replace function public.get_course_landing(
@@ -68,5 +53,5 @@ begin
 end;
 $$;
 
--- Доступно для anon и authenticated
+revoke all on function public.get_course_landing(text, text) from public;
 grant execute on function public.get_course_landing(text, text) to anon, authenticated;

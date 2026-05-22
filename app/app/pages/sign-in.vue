@@ -40,7 +40,13 @@ async function onSubmit() {
   }
   toast.success('Вход выполнен.')
   const next = route.query.next
-  const isSafe = typeof next === 'string' && next.startsWith('/') && !next.startsWith('//')
+  // Reject `//evil.com` (protocol-relative) и `/\evil.com` (бэкслэш-trick,
+  // некоторые движки нормализуют его в `//`).
+  const isSafe =
+    typeof next === 'string' &&
+    next.startsWith('/') &&
+    !next.startsWith('//') &&
+    !next.startsWith('/\\')
   await navigateTo(isSafe ? next : '/profile')
 }
 </script>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Database, UserProfile } from '~~/types/database.types'
+import type { Database } from '~~/types/database.types'
 import { useSectionsStore } from '~/entities/course-section/model/store'
 import { useLessonsStore } from '~/entities/lesson/model/store'
 import { useCourseEnrollmentsStore } from '~/entities/course-enrollment/model/store'
@@ -14,33 +14,37 @@ const courseSlug = route.params.slug as string
 
 const client = useSupabaseClient<Database>()
 
-// Двухшаговый fetch: author profile по slug → course по author_user_id + slug.
-// Anon и authenticated равноправны — миграция 0006 даёт публичный select на
-// user_profiles, миграция 0004 — на published courses.
+// Используем SECURITY DEFINER RPC `get_course_landing` (миграция 0006).
+// Возвращает только публично-полезные поля (course row + author display_name/avatar),
+// не exposит внутренние user_profiles колонки (is_active, author_activated_at, etc.).
 
-type ProfileData = Pick<UserProfile, 'user_id' | 'display_name' | 'avatar_url'>
+type CourseRow = Database['public']['Tables']['courses']['Row']
+type LandingPayload = {
+  course: CourseRow
+  author: { user_id: string; display_name: string; avatar_url: string | null }
+} | null
 
-const { data: profileData, error: profileError } = await client
-  .from('user_profiles')
-  .select('user_id, display_name, avatar_url')
-  .eq('slug', authorSlug)
-  .maybeSingle()
+// Database.types.ts is hand-maintained with Functions: Record<string, never> —
+// cast through `any` once on the rpc call, then narrow to LandingPayload.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const rpc = (client as any).rpc.bind(client) as (
+  fn: string,
+  args: Record<string, string>,
+) => Promise<{ data: LandingPayload; error: unknown }>
 
-if (profileError) throw createError({ statusCode: 500, statusMessage: profileError.message })
-if (!profileData) throw createError({ statusCode: 404, statusMessage: 'Автор не найден' })
+const { data: landing, error: landingError } = await rpc('get_course_landing', {
+  p_author_slug: authorSlug,
+  p_course_slug: courseSlug,
+})
 
-const profile: ProfileData = profileData
+if (landingError) {
+  const message = landingError instanceof Error ? landingError.message : 'Ошибка загрузки курса'
+  throw createError({ statusCode: 500, statusMessage: message })
+}
+if (!landing) throw createError({ statusCode: 404, statusMessage: 'Курс не найден' })
 
-const { data: courseData, error: courseError } = await client
-  .from('courses')
-  .select('*')
-  .eq('author_user_id', profile.user_id)
-  .eq('slug', courseSlug)
-  .eq('status', 'published')
-  .maybeSingle()
-
-if (courseError) throw createError({ statusCode: 500, statusMessage: courseError.message })
-if (!courseData) throw createError({ statusCode: 404, statusMessage: 'Курс не найден' })
+const profile = landing.author
+const courseData = landing.course
 
 // Fetch sections and published lessons
 const sectionsStore = useSectionsStore()
