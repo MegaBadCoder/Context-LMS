@@ -10,6 +10,7 @@ import { Button } from '~/components/ui/button'
 import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
 import { Textarea } from '~/components/ui/textarea'
+import { Badge } from '~/components/ui/badge'
 import {
   Select,
   SelectContent,
@@ -37,6 +38,7 @@ const category = ref('')
 
 // UI state
 const loading = ref(false)
+const publishLoading = ref(false)
 const coverFileInput = ref<HTMLInputElement | null>(null)
 const deleteOpen = ref(false)
 
@@ -120,6 +122,60 @@ function onCoverFileChange(event: Event) {
   input.value = ''
 }
 
+// Publish toggle
+
+const currentCourseStatus = computed(() => coursesStore.getById(courseId.value)?.status ?? status.value)
+
+async function handleTogglePublish() {
+  const course = coursesStore.getById(courseId.value)
+  if (!course) return
+
+  const isPublishing = course.status !== 'published'
+
+  if (isPublishing) {
+    // Guard 1: author must have a slug in user_profiles
+    const authUid = extractId(user.value)
+    if (!authUid) {
+      toast.error('Не авторизован')
+      return
+    }
+    const { data: profileData } = await supabase
+      .from('user_profiles')
+      .select('slug')
+      .eq('user_id', authUid)
+      .single()
+    if (!profileData?.slug) {
+      toast.error('Сначала задайте slug в профиле для публичной ссылки')
+      return
+    }
+
+    // Guard 2: course must have at least one published lesson
+    const { count } = await supabase
+      .from('lessons')
+      .select('id', { count: 'exact', head: true })
+      .eq('is_published', true)
+      .in('section_id', (
+        await supabase.from('course_sections').select('id').eq('course_id', courseId.value)
+      ).data?.map((s: { id: string }) => s.id) ?? [])
+    if ((count ?? 0) < 1) {
+      toast.error('Опубликуйте хотя бы один урок перед публикацией курса')
+      return
+    }
+  }
+
+  publishLoading.value = true
+  try {
+    const newStatus = isPublishing ? 'published' : 'draft'
+    await coursesStore.setStatus(courseId.value, newStatus)
+    status.value = newStatus
+    toast.success(isPublishing ? 'Курс опубликован' : 'Курс снят с публикации')
+  } catch (err: unknown) {
+    toast.error('Не удалось изменить статус' + (err instanceof Error ? `: ${err.message}` : ''))
+  } finally {
+    publishLoading.value = false
+  }
+}
+
 // Save
 
 async function handleSave() {
@@ -201,6 +257,9 @@ function openDeleteDialog() {
         <span class="text-sm font-medium">{{ title || 'Курс' }}</span>
       </div>
       <div class="flex items-center gap-2">
+        <Badge :variant="currentCourseStatus === 'published' ? 'default' : 'secondary'">
+          {{ currentCourseStatus === 'published' ? 'Опубликован' : currentCourseStatus === 'archived' ? 'Архив' : 'Черновик' }}
+        </Badge>
         <Button
           variant="outline"
           size="sm"
@@ -211,6 +270,14 @@ function openDeleteDialog() {
         >
           <Eye class="mr-2 size-4" />
           Просмотр
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          :disabled="publishLoading"
+          @click="handleTogglePublish"
+        >
+          {{ currentCourseStatus === 'published' ? 'Снять с публикации' : 'Опубликовать' }}
         </Button>
         <Button
           variant="destructive"

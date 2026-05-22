@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import type { Course } from '~~/types/database.types'
+import type { Course, CourseStatus } from '~~/types/database.types'
 import { requireUserId } from '~/shared/lib/require-user'
 import { fetchAllCourses } from '../api/fetch-all'
 import { createCourse, type CreateCourseInput } from '../api/create'
@@ -43,5 +43,18 @@ export const useCoursesStore = defineStore('courses', () => {
     courses.value = courses.value.filter((c) => c.id !== id)
   }
 
-  return { courses, loaded, getById, fetchAll, create, update, remove }
+  async function setStatus(courseId: string, status: CourseStatus): Promise<void> {
+    const client = useSupabaseClient()
+    const { data, error } = await client
+      .from('courses')
+      .update({ status })
+      .eq('id', courseId)
+      .select()
+      .single()
+    if (error) throw error
+    const idx = courses.value.findIndex((c) => c.id === courseId)
+    if (idx !== -1) courses.value[idx] = data as Course
+  }
+
+  return { courses, loaded, getById, fetchAll, create, update, remove, setStatus }
 })
