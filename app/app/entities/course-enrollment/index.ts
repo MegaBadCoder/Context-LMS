@@ -1,0 +1,6 @@
+export { useCourseEnrollmentsStore } from './model/store'
+export { fetchEnrollmentsByUser, type EnrichedEnrollment } from './api/fetch-by-user'
+export { enrollInCourse } from './api/enroll'
+export { fetchEnrollmentForCourse } from './api/fetch-by-course'
+export { setLastLesson } from './api/set-last-lesson'
+export type { CourseEnrollment } from '~~/types/database.types'
