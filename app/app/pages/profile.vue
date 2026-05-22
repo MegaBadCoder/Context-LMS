@@ -23,9 +23,12 @@ const userId = computed(() => extractId(user.value))
 
 const profile = ref<UserProfile | null>(null)
 const displayName = ref('')
+const slug = ref('')
+const slugError = ref('')
 
 const loading = ref(true)
 const saving = ref(false)
+const savingSlug = ref(false)
 const uploadingAvatar = ref(false)
 const uploadingCover = ref(false)
 const avatarFileInput = ref<HTMLInputElement | null>(null)
@@ -57,6 +60,44 @@ async function loadProfile() {
   }
   profile.value = data
   displayName.value = data.display_name ?? ''
+  slug.value = data.slug ?? ''
+}
+
+async function saveSlug() {
+  if (!userId.value) return
+  slugError.value = ''
+  const trimmed = slug.value.trim().toLowerCase()
+  if (!trimmed) {
+    slugError.value = 'Slug не может быть пустым.'
+    return
+  }
+  if (!/^[a-z0-9-]+$/.test(trimmed)) {
+    slugError.value = 'Только латиница, цифры и дефис.'
+    return
+  }
+  if (trimmed.length < 3 || trimmed.length > 50) {
+    slugError.value = 'От 3 до 50 символов.'
+    return
+  }
+  savingSlug.value = true
+  const { data, error } = await supabase
+    .from('user_profiles')
+    .update({ slug: trimmed })
+    .eq('user_id', userId.value)
+    .select()
+    .single()
+  savingSlug.value = false
+  if (error) {
+    if ('code' in error && error.code === '23505') {
+      slugError.value = 'Этот slug уже занят.'
+    } else {
+      toast.error(`Не сохранено: ${error.message}`)
+    }
+    return
+  }
+  profile.value = data
+  slug.value = data.slug ?? ''
+  toast.success('Slug обновлён.')
 }
 
 async function saveName() {
@@ -235,6 +276,28 @@ onMounted(loadProfile)
             <Button type="submit" :disabled="loading || saving">
               <Loader2 v-if="saving" class="size-4 animate-spin" />
               {{ saving ? 'Сохраняем…' : 'Сохранить' }}
+            </Button>
+          </form>
+
+          <form class="space-y-4" @submit.prevent="saveSlug">
+            <div class="space-y-2">
+              <Label for="slug">Slug для публичной ссылки</Label>
+              <Input
+                id="slug"
+                v-model="slug"
+                :disabled="loading"
+                placeholder="например, ivan-petrov"
+                autocomplete="off"
+              />
+              <p v-if="slugError" class="text-xs text-destructive">{{ slugError }}</p>
+              <p class="text-xs text-muted-foreground">
+                Используется в URL опубликованных курсов: /courses/&lt;slug&gt;/&lt;course-slug&gt;.
+                Только латиница, цифры, дефис; 3–50 символов.
+              </p>
+            </div>
+            <Button type="submit" :disabled="loading || savingSlug">
+              <Loader2 v-if="savingSlug" class="size-4 animate-spin" />
+              {{ savingSlug ? 'Сохраняем…' : 'Сохранить slug' }}
             </Button>
           </form>
         </CardContent>
