@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { toast } from 'vue-sonner'
-import { Pencil, Trash2 } from 'lucide-vue-next'
+import { Eye, Pencil, Trash2 } from 'lucide-vue-next'
 import { useCoursesStore, type Course } from '~/entities/course'
 import { DeleteCourseDialog } from '~/features/course-delete'
 import { CourseContentEditor } from '~/widgets/course-content-editor'
@@ -200,14 +200,27 @@ function openDeleteDialog() {
         <span class="text-muted-foreground">/</span>
         <span class="text-sm font-medium">{{ title || 'Курс' }}</span>
       </div>
-      <Button
-        variant="destructive"
-        size="sm"
-        @click="openDeleteDialog"
-      >
-        <Trash2 class="mr-2 size-4" />
-        Удалить курс
-      </Button>
+      <div class="flex items-center gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          as="a"
+          :href="`/studio/courses/${courseId}/preview`"
+          target="_blank"
+          rel="noopener"
+        >
+          <Eye class="mr-2 size-4" />
+          Просмотр
+        </Button>
+        <Button
+          variant="destructive"
+          size="sm"
+          @click="openDeleteDialog"
+        >
+          <Trash2 class="mr-2 size-4" />
+          Удалить курс
+        </Button>
+      </div>
     </div>
 
     <div class="mx-auto max-w-2xl flex flex-col gap-6">

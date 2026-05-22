@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { toast } from 'vue-sonner'
 import { ref, computed, onMounted } from 'vue'
+import { Eye } from 'lucide-vue-next'
 import { useCoursesStore } from '~/entities/course'
 import { useSectionsStore } from '~/entities/course-section'
 import { useLessonsStore } from '~/entities/lesson'
@@ -9,6 +10,7 @@ import { useTestsStore } from '~/entities/test'
 import { LessonEditor } from '~/widgets/lesson-editor'
 import { InsertTestDialog } from '~/features/lesson-insert-test'
 import { useTestAssignmentsStore } from '~/entities/test-assignment'
+import { Button } from '~/components/ui/button'
 import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
 import { Switch } from '~/components/ui/switch'
@@ -144,7 +146,18 @@ async function onPublishToggle(value: boolean) {
         @blur="onTitleBlur"
         @keydown.enter="onTitleBlur"
       />
-      <div class="flex items-center gap-2 shrink-0">
+      <div class="flex items-center gap-3 shrink-0">
+        <Button
+          variant="outline"
+          size="sm"
+          as="a"
+          :href="`/studio/courses/${courseId}/preview/${lessonId}`"
+          target="_blank"
+          rel="noopener"
+        >
+          <Eye class="mr-2 size-4" />
+          Просмотр
+        </Button>
         <Label for="publish-toggle" class="text-sm">Опубликовать</Label>
         <Switch
           id="publish-toggle"
