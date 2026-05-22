@@ -14,25 +14,12 @@ const courseSlug = route.params.slug as string
 
 const client = useSupabaseClient<Database>()
 
-// Стратегия поиска курса работает как для auth'd пользователей, так и для анонимных.
-//
-// Шаг 1а (основной): ищем автора по slug в user_profiles.
-//   Для auth'd пользователей (policy "user_profiles are viewable by authenticated") работает.
-//   Для анонимных — policy только для authenticated, поэтому возвращает пустой массив.
-//   Если slug найден → фильтруем курсы по author_user_id (точная валидация URL).
-//
-// Шаг 1б (fallback для anon): если user_profiles вернул пустой результат,
-//   ищем курс напрямую по slug в таблице courses (видна анонимным для published).
-//   Это работает благодаря migration 0004 policy "courses select published".
-//   Примечание: без migration 0006 это единственный путь для анон-пользователей.
-//   После применения migration 0006 основной путь начнёт работать для anon тоже.
+// Двухшаговый fetch: author profile по slug → course по author_user_id + slug.
+// Anon и authenticated равноправны — миграция 0006 даёт публичный select на
+// user_profiles, миграция 0004 — на published courses.
 
-type ProfileData = Pick<UserProfile, 'user_id' | 'display_name' | 'avatar_url'> | null
+type ProfileData = Pick<UserProfile, 'user_id' | 'display_name' | 'avatar_url'>
 
-let profile: ProfileData = null
-let courseData: Database['public']['Tables']['courses']['Row'] | null = null
-
-// Шаг 1а: пробуем найти автора по slug (работает для auth'd, пустой ответ для anon)
 const { data: profileData, error: profileError } = await client
   .from('user_profiles')
   .select('user_id, display_name, avatar_url')
@@ -40,37 +27,20 @@ const { data: profileData, error: profileError } = await client
   .maybeSingle()
 
 if (profileError) throw createError({ statusCode: 500, statusMessage: profileError.message })
+if (!profileData) throw createError({ statusCode: 404, statusMessage: 'Автор не найден' })
 
-if (profileData) {
-  // Основной путь: нашли профиль → ищем курс по author_user_id + slug
-  profile = profileData
-  const { data: courseByAuthor, error: courseByAuthorError } = await client
-    .from('courses')
-    .select('*')
-    .eq('author_user_id', profileData.user_id)
-    .eq('slug', courseSlug)
-    .eq('status', 'published')
-    .maybeSingle()
+const profile: ProfileData = profileData
 
-  if (courseByAuthorError) throw createError({ statusCode: 500, statusMessage: courseByAuthorError.message })
-  if (!courseByAuthor) throw createError({ statusCode: 404, statusMessage: 'Курс не найден' })
-  courseData = courseByAuthor
-} else {
-  // Fallback для анонимных пользователей (migration 0006 не применена):
-  // ищем опубликованный курс по slug, игнорируем authorSlug валидацию.
-  // После применения migration 0006 этот путь не используется.
-  const { data: courseBySlug, error: courseBySlugError } = await client
-    .from('courses')
-    .select('*')
-    .eq('slug', courseSlug)
-    .eq('status', 'published')
-    .maybeSingle()
+const { data: courseData, error: courseError } = await client
+  .from('courses')
+  .select('*')
+  .eq('author_user_id', profile.user_id)
+  .eq('slug', courseSlug)
+  .eq('status', 'published')
+  .maybeSingle()
 
-  if (courseBySlugError) throw createError({ statusCode: 500, statusMessage: courseBySlugError.message })
-  if (!courseBySlug) throw createError({ statusCode: 404, statusMessage: 'Курс не найден' })
-  courseData = courseBySlug
-  // profile остаётся null — автор не отображается (anon fallback)
-}
+if (courseError) throw createError({ statusCode: 500, statusMessage: courseError.message })
+if (!courseData) throw createError({ statusCode: 404, statusMessage: 'Курс не найден' })
 
 // Fetch sections and published lessons
 const sectionsStore = useSectionsStore()
@@ -132,8 +102,8 @@ function getAuthorInitials(name: string): string {
       <!-- Title -->
       <h1 class="text-3xl font-bold tracking-tight">{{ courseData!.title }}</h1>
 
-      <!-- Author chip (только если профиль доступен) -->
-      <div v-if="profile" class="flex items-center gap-3">
+      <!-- Author chip -->
+      <div class="flex items-center gap-3">
         <Avatar class="h-9 w-9">
           <AvatarImage
             v-if="profile.avatar_url"
