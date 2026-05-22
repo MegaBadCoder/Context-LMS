@@ -1,4 +1,5 @@
 export { useTestAssignmentsStore } from './model/store'
+export { BaseTestBlock } from './model/test-block-node-base'
 export type { TestAssignment } from '~~/types/database.types'
 export type { CreateTestAssignmentInput } from './api/create'
 export type { TestAssignmentPatch } from './api/update'
