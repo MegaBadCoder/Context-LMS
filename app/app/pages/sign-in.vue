@@ -39,8 +39,9 @@ async function onSubmit() {
     return
   }
   toast.success('Вход выполнен.')
-  const next = typeof route.query.next === 'string' ? route.query.next : '/profile'
-  await navigateTo(next)
+  const next = route.query.next
+  const isSafe = typeof next === 'string' && next.startsWith('/') && !next.startsWith('//')
+  await navigateTo(isSafe ? next : '/profile')
 }
 </script>
 

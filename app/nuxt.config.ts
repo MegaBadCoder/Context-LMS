@@ -26,7 +26,7 @@ export default defineNuxtConfig({
       login: '/sign-in',
       callback: '/confirm',
       include: undefined,
-      exclude: ['/sign-up'],
+      exclude: ['/sign-up', '/courses/**'],
       cookieRedirect: false,
     },
     types: '~~/types/database.types.ts',
