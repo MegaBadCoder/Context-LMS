@@ -3,4 +3,5 @@ export { fetchEnrollmentsByUser, type EnrichedEnrollment } from './api/fetch-by-
 export { enrollInCourse } from './api/enroll'
 export { fetchEnrollmentForCourse } from './api/fetch-by-course'
 export { setLastLesson } from './api/set-last-lesson'
+export { setEnrollmentStatus } from './api/set-status'
 export type { CourseEnrollment } from '~~/types/database.types'

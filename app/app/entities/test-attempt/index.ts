@@ -1,6 +1,8 @@
 export { useAttemptDraftStore } from './model/draft-store'
+export { useAttemptPassedStore } from './model/passed-store'
 export { startPreview, startReal } from './api/start'
 export { submitAttempt } from './api/submit'
 export { fetchAttemptForTaking, type TakingPayload } from './api/fetch-for-taking'
 export { fetchAttemptForResults, type ResultsPayload, type ResultsQuestion } from './api/fetch-for-results'
+export { fetchPassedByAssignments } from './api/fetch-passed-by-assignments'
 export type { AttemptWithMeta, ResponseData, TestAttempt, TestAttemptAnswer } from './model/types'

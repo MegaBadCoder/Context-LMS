@@ -1,4 +1,5 @@
 export { useLessonProgressStore } from './model/store'
 export { fetchLessonProgressByEnrollment } from './api/fetch-by-enrollment'
 export { completeLesson } from './api/complete'
+export { startLesson } from './api/start-lesson'
 export type { LessonProgress, LessonProgressStatus } from '~~/types/database.types'

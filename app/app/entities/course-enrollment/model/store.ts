@@ -1,9 +1,11 @@
 import { defineStore } from 'pinia'
-import type { CourseEnrollment } from '~~/types/database.types'
+import type { CourseEnrollment, EnrollmentStatus } from '~~/types/database.types'
 import { fetchEnrollmentsByUser, type EnrichedEnrollment } from '../api/fetch-by-user'
 import { enrollInCourse } from '../api/enroll'
 import { fetchEnrollmentForCourse } from '../api/fetch-by-course'
 import { setLastLesson as setLastLessonApi } from '../api/set-last-lesson'
+import { setEnrollmentStatus as setEnrollmentStatusApi } from '../api/set-status'
+import { requireUserId } from '~/shared/lib/require-user'
 
 export const useCourseEnrollmentsStore = defineStore('course-enrollments', () => {
   const byUser = ref<EnrichedEnrollment[]>([])
@@ -53,6 +55,26 @@ export const useCourseEnrollmentsStore = defineStore('course-enrollments', () =>
     }
   }
 
+  async function setStatus(enrollmentId: string, status: EnrollmentStatus): Promise<void> {
+    const userId = await requireUserId()
+    const updated = await setEnrollmentStatusApi({ enrollmentId, userId, status })
+    // Update byCourse if matching enrollment found
+    for (const [courseId, enrollment] of Object.entries(byCourse.value)) {
+      if (enrollment.id === enrollmentId) {
+        byCourse.value = { ...byCourse.value, [courseId]: updated }
+        break
+      }
+    }
+    // Update byUser if matching enrollment found (preserve EnrichedEnrollment.courses)
+    const userIdx = byUser.value.findIndex((e) => e.id === enrollmentId)
+    if (userIdx !== -1) {
+      const prev = byUser.value[userIdx]!
+      const updatedByUser = [...byUser.value]
+      updatedByUser[userIdx] = { courses: prev.courses, ...updated }
+      byUser.value = updatedByUser
+    }
+  }
+
   return {
     byUser,
     byCourse,
@@ -62,5 +84,6 @@ export const useCourseEnrollmentsStore = defineStore('course-enrollments', () =>
     fetchForCourse,
     enroll,
     setLastLesson,
+    setStatus,
   }
 })
