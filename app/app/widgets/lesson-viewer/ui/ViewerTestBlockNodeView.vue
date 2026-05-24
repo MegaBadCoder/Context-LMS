@@ -11,6 +11,7 @@ import {
   fetchAttemptForResults,
   submitAttempt,
   useAttemptDraftStore,
+  useAttemptPassedStore,
   type TakingPayload,
 } from '~/entities/test-attempt'
 import { useQuestionsStore } from '~/entities/test-question'
@@ -30,6 +31,7 @@ const testAssignmentsStore = useTestAssignmentsStore()
 const testsStore = useTestsStore()
 const questionsStore = useQuestionsStore()
 const draftStore = useAttemptDraftStore()
+const passedStore = useAttemptPassedStore()
 
 // State machine: idle → taking → result
 const state = ref<'idle' | 'taking' | 'result'>('idle')
@@ -97,6 +99,15 @@ async function onSubmit() {
   draftStore.clear(attemptId.value)
   const result = await fetchAttemptForResults(attemptId.value)
   resultPercent.value = result.attempt.percentage ?? 0
+  if (
+    mode.value === 'real' &&
+    enrollmentId.value &&
+    assignment.value &&
+    resultPercent.value !== null &&
+    resultPercent.value >= assignment.value.passing_score
+  ) {
+    passedStore.markPassed(enrollmentId.value, assignment.value.id)
+  }
   state.value = 'result'
 }
 
