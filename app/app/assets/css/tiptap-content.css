@@ -44,3 +44,17 @@
   content: attr(data-placeholder);
   @apply text-muted-foreground float-left h-0 pointer-events-none;
 }
+.tiptap-content :deep(.ProseMirror > .tiptap-gated-hidden) {
+  display: none;
+}
+.tiptap-content :deep(.ProseMirror > .tiptap-gate-placeholder) {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 1rem;
+  margin: 0.75rem 0;
+  border-radius: 0.5rem;
+  background-color: hsl(var(--muted));
+  color: hsl(var(--muted-foreground));
+  font-size: 0.875rem;
+}
