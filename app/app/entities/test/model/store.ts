@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import type { Test } from '~~/types/database.types'
+import { requireUserId } from '~/shared/lib/require-user'
 import { fetchAllTests } from '../api/fetch-all'
 import { createTest, type CreateTestInput } from '../api/create'
 import { renameTest } from '../api/rename'
@@ -23,9 +24,7 @@ export const useTestsStore = defineStore('tests', () => {
 
   async function fetchAll(): Promise<void> {
     const client = useSupabaseClient()
-    const user = useSupabaseUser()
-    const userId = user.value?.id
-    if (!userId) throw new Error('Пользователь не авторизован')
+    const userId = await requireUserId()
     const result = await fetchAllTests(client as Parameters<typeof fetchAllTests>[0], userId)
     tests.value = result
     loaded.value = true
@@ -33,9 +32,7 @@ export const useTestsStore = defineStore('tests', () => {
 
   async function create(input: CreateTestInput): Promise<Test> {
     const client = useSupabaseClient()
-    const user = useSupabaseUser()
-    const userId = user.value?.id
-    if (!userId) throw new Error('Пользователь не авторизован')
+    const userId = await requireUserId()
     const test = await createTest(client as Parameters<typeof createTest>[0], userId, input)
     tests.value.unshift(test)
     return test

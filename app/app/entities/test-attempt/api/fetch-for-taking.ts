@@ -1,5 +1,6 @@
-import { useSupabaseClient, useSupabaseUser } from '#imports'
+import { useSupabaseClient } from '#imports'
 import type { Database, TestAttempt } from '~~/types/database.types'
+import { requireUserId } from '~/shared/lib/require-user'
 
 export type TakingPayload = {
   attempt: TestAttempt
@@ -24,9 +25,7 @@ export type TakingPayload = {
 
 export async function fetchAttemptForTaking(attemptId: string): Promise<TakingPayload> {
   const client = useSupabaseClient<Database>()
-  const user = useSupabaseUser()
-  const currentUserId = user.value?.id
-  if (!currentUserId) throw new Error('Пользователь не аутентифицирован')
+  const currentUserId = await requireUserId()
 
   const { data: attemptRow, error: aErr } = await client
     .from('test_attempts')

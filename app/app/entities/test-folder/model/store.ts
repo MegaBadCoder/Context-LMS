@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import type { TestFolder } from '~~/types/database.types'
 import { buildTree, type FolderNode, type FlatFolder } from '~/shared/lib/folder-tree'
+import { requireUserId } from '~/shared/lib/require-user'
 import type { FolderDeleteMode } from './types'
 import { fetchAllFolders } from '../api/fetch-all'
 import { createFolder } from '../api/create'
@@ -25,9 +26,7 @@ export const useFoldersStore = defineStore('test-folders', () => {
 
   async function fetchAll(): Promise<void> {
     const client = useSupabaseClient()
-    const user = useSupabaseUser()
-    const userId = user.value?.id
-    if (!userId) throw new Error('Пользователь не авторизован')
+    const userId = await requireUserId()
     const result = await fetchAllFolders(client as Parameters<typeof fetchAllFolders>[0], userId)
     folders.value = result
     loaded.value = true
@@ -35,9 +34,7 @@ export const useFoldersStore = defineStore('test-folders', () => {
 
   async function create(name: string, parentFolderId: string | null): Promise<TestFolder> {
     const client = useSupabaseClient()
-    const user = useSupabaseUser()
-    const userId = user.value?.id
-    if (!userId) throw new Error('Пользователь не авторизован')
+    const userId = await requireUserId()
     const folder = await createFolder(client as Parameters<typeof createFolder>[0], userId, { name, parentFolderId })
     folders.value.push(folder)
     return folder
