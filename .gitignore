@@ -1,8 +1,23 @@
+# Per-user AI settings and transcripts
+.claude/
+.agents/
+.mcp.json
+skills-lock.json
+claude_code_brief_tests.md
+CLAUDE.md
+.cursor/
+agent-transcripts/
+
+
+# Database design artifacts
+schema.dbml
+schema.dbdiagram
+
+# Diploma documentation
+docs/
+
 # macOS
 .DS_Store
-
-# Per-user Claude Code settings (project-level shared settings stay)
-.claude/settings.local.json
 
 # Diploma source materials (Russian-language coursework, not code — see CLAUDE.md)
 Методические указания по дипломной работе/
